@@ -67,8 +67,8 @@ class QuizActivity : AppCompatActivity() {
     private fun showMenu() {
         round = emptyList()
         root.removeAllViews()
-        root.addView(title("🧠 Quiz do tempo"))
-        root.addView(text("Acerte e ganhe minutos de tela!", 15f, "#A8A29E").apply { setPadding(0, 0, 0, dp(18)) })
+        root.addView(title("Quiz do tempo"))
+        root.addView(text("Acerte e ganhe tempo de uso.", 15f, "#A8A29E").apply { setPadding(0, 0, 0, dp(18)) })
 
         val cooldown = QuizPrefs.cooldownRemainingSeconds(this)
         val capLeft = QuizPrefs.capRemaining(this)
@@ -87,7 +87,7 @@ class QuizActivity : AppCompatActivity() {
         }
         val canPlay = note == null
 
-        root.addView(bigButton("1 pergunta  →  +${QuizPrefs.minutesPerQuestion(this)} min", canPlay) { startRound(false) })
+        root.addView(bigButton("1 pergunta  →  ganhe tempo de uso", canPlay) { startRound(false) })
         root.addView(bigButton(
             "Desafio: ${QuizPrefs.challengeQuestions(this)} perguntas  →  +${QuizPrefs.challengeMinutes(this)} min",
             canPlay
@@ -144,7 +144,7 @@ class QuizActivity : AppCompatActivity() {
         QuizPrefs.rememberAsked(this, q.id)
         root.removeAllViews()
         root.addView(text(
-            if (round.size > 1) "Pergunta ${index + 1} de ${round.size}  ·  ${q.subject}" else q.subject,
+            if (round.size > 1) "Pergunta ${index + 1} de ${round.size}. ${q.subject}" else "${q.subject}, vale ${QuizPrefs.worth(this, q)} min",
             13f, "#A8A29E"
         ).apply { setPadding(0, 0, 0, dp(10)) })
         root.addView(text(q.text, 22f, "#FAFAF9").apply {
@@ -189,7 +189,7 @@ class QuizActivity : AppCompatActivity() {
             headline = if (ok) "🎉 Desafio completo!" else "Quase lá!"
         } else {
             val ok = correct == 1
-            minutes = if (ok) QuizPrefs.grant(this, QuizPrefs.minutesPerQuestion(this)) else 0
+            minutes = if (ok) QuizPrefs.grant(this, QuizPrefs.worth(this, round[0])) else 0
             headline = if (ok) "🎉 Resposta certa!" else "Não foi dessa vez."
         }
         root.removeAllViews()

@@ -3,20 +3,14 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- O papel de parede real é desenhado pelo próprio sistema atrás desta janela
-         (tema AppTheme.Launcher com windowShowWallpaper=true). -->
-
-    <!-- Vídeo de fundo animado (opcional): só existe/aparece quando o usuário escolhe um
-         em "Personalizar". Fica escondido (GONE) por padrão pra não gastar recurso à toa;
-         só é criado/tocado enquanto a Home está em primeiro plano. -->
+    <!-- O papel de parede real é desenhado pelo sistema atrás desta janela. O vídeo de fundo
+         (opcional) só existe enquanto a Home está em primeiro plano. -->
     <TextureView
         android:id="@+id/videoWallpaper"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:visibility="gone" />
 
-    <!-- Escurece um pouco o que estiver atrás (wallpaper estático ou vídeo) pra manter
-         o texto legível. -->
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -28,61 +22,33 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- AVISO DE PERMISSÃO FALTANDO: sem Acessibilidade ou "Aparecer sobre outros apps"
-             concedidas, o bloqueio inteiro falha silenciosamente (foi exatamente o bug que
-             motivou isso) — esse banner insistente (pulsando, ver setupPermissionWarningPulse)
-             avisa na Home em vez de deixar o problema invisível. Toque leva direto pra tela
-             de sistema certa (ver refreshPermissionWarning). -->
-        <LinearLayout
+        <!-- Sem Acessibilidade ou sobreposição o bloqueio falha em silêncio: avisa aqui. -->
+        <TextView
             android:id="@+id/permissionWarningBanner"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="#DC262626"
+            android:background="#DC991B1B"
             android:padding="12dp"
-            android:visibility="gone">
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:visibility="gone" />
 
-            <TextView
-                android:id="@+id/permissionWarningText"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="⚠️ Permissão necessária não concedida"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Corrigir ›"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- TOPO: chamada de emergência (só aparece se o pai cadastrou um telefone) +
-             engrenagem de configurações + paleta de personalização -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
             android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:padding="12dp">
 
-            <!-- Sempre acessível, independente de Pausa Geral/bloqueio ativo — uma
-                 emergência de verdade não deveria depender do celular estar "liberado".
-                 Ver GuardianPrefs.emergencyPhone e refreshHomeGrid em LauncherHomeActivity. -->
             <ImageButton
                 android:id="@+id/emergencyCallButton"
                 android:layout_width="44dp"
                 android:layout_height="44dp"
                 android:background="@drawable/bg_app_icon"
-                android:src="@android:drawable/ic_menu_call"
-                android:tint="#F43F5E"
-                android:visibility="gone"
-                android:contentDescription="Ligar para emergência" />
+                android:contentDescription="Ligar para emergência"
+                android:src="@drawable/gp_phone"
+                android:tint="#FB7185"
+                android:visibility="gone" />
 
             <View
                 android:layout_width="0dp"
@@ -95,212 +61,70 @@
                 android:layout_height="44dp"
                 android:layout_marginEnd="8dp"
                 android:background="@drawable/bg_app_icon"
-                android:src="@android:drawable/ic_menu_gallery"
-                android:tint="#FFFFFF"
-                android:contentDescription="Personalizar tela inicial" />
+                android:contentDescription="Personalizar"
+                android:src="@drawable/gp_brush" />
 
             <ImageButton
                 android:id="@+id/settingsButton"
                 android:layout_width="44dp"
                 android:layout_height="44dp"
                 android:background="@drawable/bg_app_icon"
-                android:src="@android:drawable/ic_menu_manage"
-                android:tint="#FFFFFF"
-                android:contentDescription="Configurações do GuardianShield" />
+                android:contentDescription="Meu tempo e tarefas"
+                android:src="@drawable/gp_shield" />
         </LinearLayout>
 
-        <!-- RELÓGIO: arrastar pra cima também abre a gaveta de apps -->
         <LinearLayout
             android:id="@+id/clockContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="center">
+            android:gravity="center"
+            android:orientation="vertical">
 
             <TextView
                 android:id="@+id/clockText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#FFFFFF"
-                android:textSize="48sp"
                 android:shadowColor="#80000000"
                 android:shadowDy="2"
                 android:shadowRadius="8"
+                android:textColor="#FFFFFF"
+                android:textSize="64sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/dateText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textColor="#E6FFFFFF"
                 android:shadowColor="#99000000"
                 android:shadowDy="1"
                 android:shadowRadius="5"
-                android:textSize="15sp" />
+                android:textColor="#E6FFFFFF"
+                android:textSize="14sp" />
         </LinearLayout>
 
-        <!-- STATUS: bateria + tempo restante + pedir tempo extra + barra de progresso do
-             tempo de tela usado hoje (verde -> âmbar -> vermelho perto do limite) -->
-        <LinearLayout
-            android:id="@+id/statusPill"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="20dp"
-            android:layout_marginBottom="12dp"
-            android:orientation="vertical"
-            android:background="@drawable/bg_status_pill"
-            android:padding="14dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:id="@+id/batteryText"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textColor="#CCFFFFFF"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/remainingTimeText"
-                    android:layout_width="0dp"
-                    android:layout_height="20dp"
-                    android:gravity="center_vertical"
-                    android:maxLines="1"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="10sp"
-                    android:autoSizeMaxTextSize="13sp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="16dp"
-                    android:textColor="#CCFFFFFF"
-                    android:textSize="13sp" />
-
-                <Button
-                    android:id="@+id/quizButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minHeight="0dp"
-                    android:layout_marginEnd="8dp"
-                    android:text="🧠 Quiz"
-                    android:textAllCaps="false"
-                    android:textSize="13sp"
-                    android:background="@drawable/bg_app_icon"
-                    android:textColor="#FFFFFF"
-                    android:paddingHorizontal="12dp"
-                    android:paddingVertical="8dp" />
-
-                <Button
-                    android:id="@+id/requestTimeButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minHeight="0dp"
-                    android:text="Tempo extra"
-                    android:textAllCaps="false"
-                    android:textSize="13sp"
-                    android:background="@drawable/bg_button_primary"
-                    android:textColor="#FFFFFF"
-                    android:paddingHorizontal="14dp"
-                    android:paddingVertical="8dp" />
-            </LinearLayout>
-
-            <ProgressBar
-                android:id="@+id/timeProgressBar"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent"
-                android:layout_height="6dp"
-                android:layout_marginTop="10dp"
-                android:max="1000"
-                android:progress="0"
-                android:progressTint="#10B981"
-                android:progressBackgroundTint="#33FFFFFF" />
-        </LinearLayout>
-
-        <!-- PRÓXIMO BLOQUEIO AGENDADO: só aparece se Horário de Dormir/Estudo estiver
-             habilitado e ainda não estiver ativo agora (se já estivesse, a sobreposição
-             de bloqueio cobriria a tela inteira e essa Home nem apareceria — ver
-             refreshScheduleHint em LauncherHomeActivity). Puramente informativo, calculado
-             com o relógio do próprio aparelho; quem decide o bloqueio de verdade é o
-             backend (GuardianPrefs.isScheduledBlockActive). -->
-        <TextView
-            android:id="@+id/nextScheduleHint"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="20dp"
-            android:layout_marginBottom="12dp"
-            android:gravity="center"
-            android:textColor="#99FFFFFF"
-            android:textSize="12sp"
-            android:visibility="gone" />
-
-        <!-- TAREFAS DE HOJE: só aparece se o pai cadastrou alguma tarefa no app dele. Ganhou
-             um cartão de destaque próprio (era só texto solto) + cor dinâmica (âmbar = tem
-             pendência, verde = tudo concluído) pra não passar despercebido nem se confundir
-             com o motivo do bloqueio na tela de bloqueio (ver refreshTasksWidget). -->
-        <LinearLayout
-            android:id="@+id/tasksSectionContainer"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="20dp"
-            android:layout_marginBottom="12dp"
-            android:orientation="vertical"
-            android:padding="14dp"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/tasksSectionTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:text="Tarefas de hoje"
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/tasksRecyclerView"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:clipToPadding="false" />
-        </LinearLayout>
-
-        <!-- GRADE DA TELA INICIAL: células onde ficam os ícones e os widgets (relógio,
-             status e tarefas são movidos pra cá no onCreate). Toque e segure pra mover
-             ícones e mover/redimensionar widgets — ver HomeWorkspace. -->
         <com.guardianshield.child.HomeWorkspace
             android:id="@+id/homeWorkspace"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
-            android:paddingHorizontal="0dp" />
+            android:layout_weight="1" />
 
-        <!-- ALÇA DA GAVETA: toque ou arraste pra cima pra abrir. O chevron balança
-             sozinho (ver setupDrawerHandleBounce em LauncherHomeActivity) só pra
-             sugerir o gesto, igual protótipo — a barra continua sendo o toque/arraste. -->
-        <LinearLayout
+        <FrameLayout
             android:id="@+id/drawerHandle"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_gravity="center_horizontal"
-            android:orientation="vertical"
-            android:gravity="center">
-
-            <ImageView
-                android:id="@+id/drawerHandleChevron"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:layout_marginBottom="2dp"
-                android:src="@android:drawable/arrow_up_float"
-                android:tint="#99FFFFFF"
-                android:contentDescription="@null" />
+            android:layout_height="40dp"
+            android:contentDescription="Abrir todos os apps">
 
             <View
+                android:id="@+id/drawerHandlePill"
                 android:layout_width="44dp"
                 android:layout_height="5dp"
+                android:layout_gravity="center"
                 android:background="@drawable/bg_status_pill" />
-        </LinearLayout>
+        </FrameLayout>
     </LinearLayout>
+
+    <com.guardianshield.child.widget.AppDrawerView
+        android:id="@+id/appDrawer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 </FrameLayout>

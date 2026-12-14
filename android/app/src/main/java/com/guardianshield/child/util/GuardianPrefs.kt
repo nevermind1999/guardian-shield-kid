@@ -1,6 +1,7 @@
 package com.guardianshield.child.util
 
 import android.content.Context
+import android.os.SystemClock
 import android.content.SharedPreferences
 import android.graphics.Color
 
@@ -57,7 +58,7 @@ object GuardianPrefs {
     /** Limite do dia já somado aos minutos ganhos no quiz (ver QuizPrefs). Usar este pra
      * decidir bloqueio e mostrar tempo restante; [dailyLimitMinutes] é só o valor do pai. */
     fun effectiveDailyLimitMinutes(context: Context): Int =
-        dailyLimitMinutes(context) + QuizPrefs.bonusToday(context)
+        dailyLimitMinutes(context) + QuizPrefs.bonusToday(context) + QuizPrefs.overflowToday(context)
 
     // --- Tempo de tela usado hoje: contado localmente pelo ParentalAccessibilityService
     // (ele fica vivo o tempo todo enquanto a Acessibilidade estiver habilitada, diferente
@@ -242,6 +243,7 @@ object GuardianPrefs {
         blockedPackages: Set<String>,
         alwaysAvailablePackages: Set<String>,
         unlockPinHash: String?,
+        unlockPatternHash: String?,
         emergencyPhone: String?,
         rawTasksJson: String,
         parentTimeGrantUntil: Long = 0L,
@@ -267,6 +269,7 @@ object GuardianPrefs {
             .putLong(KEY_PARENT_TIME_GRANT_ID, parentTimeGrantId)
         if (isNewGrant) editor.putInt(KEY_PARENT_TIME_GRANT_USAGE_USED, 0)
         if (unlockPinHash != null) editor.putString(KEY_UNLOCK_PIN_HASH, unlockPinHash) else editor.remove(KEY_UNLOCK_PIN_HASH)
+        if (unlockPatternHash != null) editor.putString(KEY_UNLOCK_PATTERN_HASH, unlockPatternHash) else editor.remove(KEY_UNLOCK_PATTERN_HASH)
         if (emergencyPhone != null) editor.putString(KEY_EMERGENCY_PHONE, emergencyPhone) else editor.remove(KEY_EMERGENCY_PHONE)
         editor.apply()
     }
@@ -349,35 +352,64 @@ object GuardianPrefs {
         }
     }
 
-    // --- PIN de emergência: desbloqueia o aparelho mesmo sem internet ---
+    // --- PIN/padrão do responsável: desbloqueia o aparelho mesmo sem internet ---
     // Só o hash SHA-256 chega até aqui (sincronizado pelo poll acima, nunca o valor em
     // texto puro) — LockOverlayService compara o hash do que a criança digitou contra
     // isto, 100% localmente. Quando bate, pergunta por quanto tempo liberar (10/20/30min,
-    // 1h ou personalizado — ver o seletor em LockOverlayService) e grava até QUANDO
-    // (timestamp, não mais "o dia inteiro" fixo) o aparelho fica liberado — Pausa Geral,
-    // tarefas pendentes, horário agendado e tempo esgotado, todos suspensos até lá. Local
-    // 100%: nem pra valer nem pra expirar depende de rede.
+    // 1h ou personalizado — ver o seletor em LockOverlayService) e libera essa quantidade de
+    // TEMPO DE USO: só escoa com a tela ligada. Pausa Geral, tarefas pendentes, horário
+    // agendado e tempo esgotado ficam suspensos enquanto sobrar saldo. Local 100%.
 
     private const val KEY_UNLOCK_PIN_HASH = "unlockPinHash"
-    private const val KEY_PIN_OVERRIDE_UNTIL = "pinOverrideUntilMillis"
+    private const val KEY_UNLOCK_PATTERN_HASH = "unlockPatternHash"
+    private const val KEY_PIN_OVERRIDE_LEFT = "pinOverrideLeftMillis"
+    // elapsedRealtime do início do trecho sendo contado; 0 = parado (tela apagada).
+    private const val KEY_PIN_OVERRIDE_MARK = "pinOverrideMarkElapsed"
     private const val KEY_PENDING_PIN_UNLOCK_ACK = "pendingPinUnlockAck"
 
     fun unlockPinHash(context: Context): String? = of(context).getString(KEY_UNLOCK_PIN_HASH, null)
 
     fun hasUnlockPinConfigured(context: Context): Boolean = !unlockPinHash(context).isNullOrEmpty()
 
-    /** Libera o aparelho (suspende os bloqueios gerais) até o instante informado. */
-    fun setPinOverrideUntil(context: Context, untilMillis: Long) {
-        of(context).edit().putLong(KEY_PIN_OVERRIDE_UNTIL, untilMillis).apply()
+    fun unlockPatternHash(context: Context): String? = of(context).getString(KEY_UNLOCK_PATTERN_HASH, null)
+
+    fun hasUnlockPatternConfigured(context: Context): Boolean = !unlockPatternHash(context).isNullOrEmpty()
+
+    /** Libera o aparelho (suspende os bloqueios gerais) por [minutes] minutos de uso. */
+    fun grantPinOverride(context: Context, minutes: Int) {
+        of(context).edit()
+            .putLong(KEY_PIN_OVERRIDE_LEFT, minutes * 60_000L)
+            .putLong(KEY_PIN_OVERRIDE_MARK, SystemClock.elapsedRealtime())
+            .apply()
     }
 
-    fun isPinOverrideActive(context: Context): Boolean =
-        System.currentTimeMillis() < of(context).getLong(KEY_PIN_OVERRIDE_UNTIL, 0L)
+    private fun pinOverrideLeftMillis(context: Context): Long {
+        val p = of(context)
+        val left = p.getLong(KEY_PIN_OVERRIDE_LEFT, 0L)
+        val mark = p.getLong(KEY_PIN_OVERRIDE_MARK, 0L)
+        if (left <= 0L || mark == 0L) return left
+        // coerceAtLeast: depois de reiniciar o aparelho o elapsedRealtime volta a zero.
+        return (left - (SystemClock.elapsedRealtime() - mark).coerceAtLeast(0L)).coerceAtLeast(0L)
+    }
+
+    /**
+     * Fecha o trecho contado até agora e recomeça (tela ligada) ou para (tela apagada).
+     * Chamado ao ligar/desligar a tela e pelo ticker de 1min.
+     */
+    fun settlePinOverride(context: Context, screenOn: Boolean) {
+        val left = pinOverrideLeftMillis(context)
+        of(context).edit()
+            .putLong(KEY_PIN_OVERRIDE_LEFT, left)
+            .putLong(KEY_PIN_OVERRIDE_MARK, if (screenOn && left > 0L) SystemClock.elapsedRealtime() else 0L)
+            .apply()
+    }
+
+    fun isPinOverrideActive(context: Context): Boolean = pinOverrideLeftMillis(context) > 0L
 
     /** Minutos restantes da liberação por PIN em andamento (0 se não houver nenhuma ativa)
      * — usado só pra exibir "liberado por mais Xmin" em algum aviso, se precisar. */
     fun pinOverrideRemainingMinutes(context: Context): Int {
-        val remainingMs = of(context).getLong(KEY_PIN_OVERRIDE_UNTIL, 0L) - System.currentTimeMillis()
+        val remainingMs = pinOverrideLeftMillis(context)
         return if (remainingMs > 0) ((remainingMs + 59_999L) / 60_000L).toInt() else 0
     }
 
@@ -391,7 +423,7 @@ object GuardianPrefs {
     // --- Janela de exceção temporária pro bloqueio, usada só pra deixar a câmera do
     // sistema abrir sem ser barrada de volta pra tela de bloqueio (ver "Enviar Foto"
     // na tela de tarefas pendentes, em LockOverlayService). Curta (poucos minutos) e
-    // por tempo, diferente do override do PIN que dura o dia inteiro. ---
+    // por relógio, diferente do override do PIN, que conta tempo de uso. ---
 
     private const val KEY_TASK_SUBMISSION_UNTIL = "taskSubmissionAllowedUntil"
 
@@ -490,6 +522,7 @@ object GuardianPrefs {
             blockedPackages = emptySet(),
             alwaysAvailablePackages = emptySet(),
             unlockPinHash = null,
+            unlockPatternHash = null,
             emergencyPhone = null,
             rawTasksJson = "{}"
         )
@@ -739,6 +772,16 @@ object GuardianPrefs {
         of(context).edit().putInt("homeGridColumns", columns).apply()
     }
 
+    // --- Aparência dos ícones ---
+
+    fun iconSizeDp(context: Context): Int = of(context).getInt("homeIconSizeDp", 56)
+
+    fun setIconSizeDp(context: Context, size: Int) = of(context).edit().putInt("homeIconSizeDp", size).apply()
+
+    fun showAppNames(context: Context): Boolean = of(context).getBoolean("homeShowNames", true)
+
+    fun setShowAppNames(context: Context, show: Boolean) = of(context).edit().putBoolean("homeShowNames", show).apply()
+
     // --- Cor personalizada do tema do launcher (degradê de destaque) ---
 
     fun themeColors(context: Context): Pair<Int, Int> {
@@ -757,44 +800,6 @@ object GuardianPrefs {
             .putString("themeColorStart", startHex)
             .putString("themeColorEnd", endHex)
             .apply()
-    }
-
-    // --- Cor da tela de bloqueio: diferente da cor fixa do tema (themeColors, que o pai
-    // escolhe pra Home/ícone e continua igual sempre), essa aqui ROTACIONA sozinha —
-    // pedido explícito do usuário pra tela de bloqueio não ficar sempre com a mesma cara.
-    // Sorteada de novo a cada vez que a tela liga (ver rotateLockAccentColors, chamado
-    // pelo ParentalAccessibilityService ao registrar ACTION_SCREEN_ON); só afeta o
-    // LockOverlayService, nunca a Home/Gaveta. ---
-    private const val KEY_LOCK_ACCENT_INDEX = "lockAccentThemeIndex"
-
-    /** Cor atual da tela de bloqueio. Sem nenhuma sorteada ainda (app recém-instalado, ou
-     * ainda não passou por um ciclo de tela desligar/ligar), cai na mesma cor que o pai
-     * escolheu pra Home — assim o primeiro bloqueio depois de instalar não parece aleatório. */
-    fun currentLockAccentColors(context: Context): Pair<Int, Int> {
-        val prefs = of(context)
-        val savedIndex = prefs.getInt(KEY_LOCK_ACCENT_INDEX, -1)
-        if (savedIndex in THEME_PRESETS.indices) {
-            val (startHex, endHex) = THEME_PRESETS[savedIndex]
-            return try {
-                Color.parseColor(startHex) to Color.parseColor(endHex)
-            } catch (e: IllegalArgumentException) {
-                themeColors(context)
-            }
-        }
-        return themeColors(context)
-    }
-
-    /** Sorteia uma cor NOVA (diferente da atual, se houver mais de uma opção) pra tela de
-     * bloqueio — chamado a cada ACTION_SCREEN_ON. */
-    fun rotateLockAccentColors(context: Context) {
-        if (THEME_PRESETS.size <= 1) return
-        val prefs = of(context)
-        val currentIndex = prefs.getInt(KEY_LOCK_ACCENT_INDEX, -1)
-        var newIndex: Int
-        do {
-            newIndex = THEME_PRESETS.indices.random()
-        } while (newIndex == currentIndex)
-        prefs.edit().putInt(KEY_LOCK_ACCENT_INDEX, newIndex).apply()
     }
 
     // --- Vídeo de fundo animado da Home (opcional; escolhido pelo usuário) ---
@@ -838,84 +843,5 @@ object GuardianPrefs {
     private const val KEY_VIDEO_CROP_SCALE = "homeVideoCropScale"
     private const val KEY_VIDEO_CROP_PAN_X = "homeVideoCropPanX"
     private const val KEY_VIDEO_CROP_PAN_Y = "homeVideoCropPanY"
-
-    // --- Estado dos gatinhos do minijogo "Alimente o Gatinho" (ver PixelCatGameView e
-    // LockOverlayService.buildCatGameCard) — os 5 já aparecem liberados desde o início (um
-    // por cor da paleta), cada um com seu próprio progresso guardado aqui, pra dar pra
-    // trocar de gatinho e cuidar de cada um separadamente. Igual um bichinho virtual de
-    // verdade, os 4 stats decaem sozinhos com o tempo REAL que passou desde a última vez
-    // que aquele gatinho específico esteve selecionado — mesmo com a tela de bloqueio
-    // fechada — não só enquanto a criança está com o jogo aberto (ver loadCatState). Sem
-    // "game over": os stats só zeram e ficam ali, sem punição nenhuma além do visual (mesma
-    // filosofia do resto do minijogo, ver o comentário no topo de PixelCatGameView). ---
-
-    // Precisa ficar igual a PixelCatGameView.FUR_PALETTE.length/CAT_COUNT — cada índice
-    // 0..CAT_COUNT-1 aqui é o mesmo índice de cor lá (ver PixelCatGameView.furColorFor).
-    const val CAT_COUNT = 5
-    private const val KEY_SELECTED_CAT_INDEX = "selectedCatIndex"
-    private fun catKey(index: Int, field: String) = "cat_${index}_$field"
-
-    // Decaimento por HORA de mundo real (bem mais lento que os decaimentos por SEGUNDO de
-    // PixelCatGameView, que são calibrados pra enquanto a criança está olhando o jogo
-    // rodando quadro a quadro) — dá pra um gatinho abandonado ficar necessitado depois de
-    // algumas horas sem visita, sem precisar de nenhum serviço rodando em segundo plano só
-    // pra isso: o decaimento é calculado de uma vez, na hora de carregar (ver loadCatState).
-    private const val ENERGY_IDLE_DECAY_PER_HOUR = 4f
-    private const val HYGIENE_IDLE_DECAY_PER_HOUR = 5f
-    private const val JOY_IDLE_DECAY_PER_HOUR = 6f
-    private const val AFFECTION_IDLE_DECAY_PER_HOUR = 5f
-
-    data class CatState(
-        val energy: Float,
-        val hygiene: Float,
-        val joy: Float,
-        val affection: Float,
-        val fullness: Int
-    )
-
-    fun selectedCatIndex(context: Context): Int =
-        of(context).getInt(KEY_SELECTED_CAT_INDEX, 0).coerceIn(0, CAT_COUNT - 1)
-
-    fun setSelectedCatIndex(context: Context, index: Int) {
-        of(context).edit().putInt(KEY_SELECTED_CAT_INDEX, index.coerceIn(0, CAT_COUNT - 1)).apply()
-    }
-
-    /** Lê o estado de um gatinho já aplicando o decaimento do tempo real passado desde a
-     * última vez que foi salvo (ver saveCatState) — nunca escreve nada aqui, só calcula em
-     * cima do que está salvo, então dá pra chamar livremente (ex: pra decidir se mostra a
-     * bolinha de "precisa de atenção" no seletor de todos os gatinhos, sem afetar o real). */
-    fun loadCatState(context: Context, index: Int): CatState {
-        val prefs = of(context)
-        val now = System.currentTimeMillis()
-        val lastUpdatedAt = prefs.getLong(catKey(index, "lastUpdatedAt"), now)
-        val elapsedHours = ((now - lastUpdatedAt).coerceAtLeast(0L)) / 3_600_000f
-
-        val energy = prefs.getFloat(catKey(index, "energy"), 100f) - ENERGY_IDLE_DECAY_PER_HOUR * elapsedHours
-        val hygiene = prefs.getFloat(catKey(index, "hygiene"), 100f) - HYGIENE_IDLE_DECAY_PER_HOUR * elapsedHours
-        val joy = prefs.getFloat(catKey(index, "joy"), 100f) - JOY_IDLE_DECAY_PER_HOUR * elapsedHours
-        val affection = prefs.getFloat(catKey(index, "affection"), 100f) - AFFECTION_IDLE_DECAY_PER_HOUR * elapsedHours
-        val fullness = prefs.getInt(catKey(index, "fullness"), 0)
-
-        return CatState(
-            energy = energy.coerceIn(0f, 100f),
-            hygiene = hygiene.coerceIn(0f, 100f),
-            joy = joy.coerceIn(0f, 100f),
-            affection = affection.coerceIn(0f, 100f),
-            fullness = fullness
-        )
-    }
-
-    /** Chamado ao trocar de gatinho no seletor e ao fechar a sobreposição (ver
-     * LockOverlayService.saveActiveCatState) — grava o progresso de verdade e marca "agora"
-     * como referência pro próximo decaimento (ver loadCatState). */
-    fun saveCatState(context: Context, index: Int, state: CatState) {
-        of(context).edit()
-            .putFloat(catKey(index, "energy"), state.energy)
-            .putFloat(catKey(index, "hygiene"), state.hygiene)
-            .putFloat(catKey(index, "joy"), state.joy)
-            .putFloat(catKey(index, "affection"), state.affection)
-            .putInt(catKey(index, "fullness"), state.fullness)
-            .putLong(catKey(index, "lastUpdatedAt"), System.currentTimeMillis())
-            .apply()
-    }
 }
+

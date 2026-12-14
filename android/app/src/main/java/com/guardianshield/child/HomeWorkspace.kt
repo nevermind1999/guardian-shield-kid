@@ -116,9 +116,9 @@ class HomeWorkspace @JvmOverloads constructor(
     fun childForKey(key: String): View? =
         (0 until childCount).map { getChildAt(it) }.firstOrNull { keyOf(it) == key }
 
-    /** Primeira célula livre (de cima pra baixo, esquerda pra direita), ignorando [ignore]. */
+    /** Primeira célula livre, de baixo pra cima (os ícones novos ficam perto do polegar, sob o relógio livre). */
     fun firstFreeCell(occupied: List<Cell>): Pair<Int, Int>? {
-        for (y in 0 until rows) for (x in 0 until columns) {
+        for (y in rows - 1 downTo 0) for (x in 0 until columns) {
             val c = Cell(x, y, 1, 1)
             if (occupied.none { it.overlaps(c) }) return x to y
         }

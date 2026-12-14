@@ -126,7 +126,7 @@
                 android:layout_height="36dp"
                 android:contentDescription="Dispensar"
                 android:gravity="center"
-                android:text="✕"
+                android:text="×"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp" />
         </LinearLayout>
@@ -284,7 +284,27 @@
                 android:textColor="#FFFFFF"
                 android:textSize="15sp"
                 android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/painelQuizBotao"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_painel_input"
+                android:text="Responder quiz"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp" />
         </LinearLayout>
+
+        <!-- TAREFAS DE HOJE -->
+        <LinearLayout
+            android:id="@+id/painelTarefas"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="vertical"
+            android:visibility="gone" />
 
         <!-- CHECKLIST DE CONFIGURAÇÃO -->
         <LinearLayout

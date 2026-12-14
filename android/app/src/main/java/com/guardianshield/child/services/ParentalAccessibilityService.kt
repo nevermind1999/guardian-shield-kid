@@ -76,43 +76,6 @@ class ParentalAccessibilityService : AccessibilityService() {
 
     private var lastBackdropCaptureAt = 0L
 
-    /**
-     * Print da tela (só chamado com a Home do GuardianShield em primeiro plano, ver
-     * LauncherHomeActivity) reduzido e desfocado na hora — fundo do popup da tela de
-     * bloqueio, com o papel de parede de verdade. Fica só na memória, nunca vai pro disco
-     * nem pra rede. Android 11+; antes disso o popup usa o desenho da própria Home.
-     */
-    fun captureHomeBackdrop() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-        if (LockOverlayService.showing) return // não fotografa o próprio popup
-        val now = android.os.SystemClock.uptimeMillis()
-        if (now - lastBackdropCaptureAt < 3_000) return
-        lastBackdropCaptureAt = now
-        try {
-            takeScreenshot(android.view.Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
-                override fun onSuccess(result: ScreenshotResult) {
-                    try {
-                        val hw = android.graphics.Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
-                        result.hardwareBuffer.close()
-                        if (hw == null) return
-                        val small = android.graphics.Bitmap.createScaledBitmap(
-                            hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false),
-                            (hw.width / 4).coerceAtLeast(1), (hw.height / 4).coerceAtLeast(1), true
-                        )
-                        hw.recycle()
-                        com.guardianshield.child.util.HomeSnapshot.cachedScreen = com.guardianshield.child.util.HomeSnapshot.boxBlur(small, 1, 2)
-                    } catch (e: Exception) {
-                        Log.w("GuardianShield", "Print do fundo falhou: ${e.message}")
-                    }
-                }
-
-                override fun onFailure(errorCode: Int) {}
-            })
-        } catch (e: Exception) {
-            // Permissão de print não concedida nesta versão da config — fica o fallback.
-        }
-    }
-
     private val tickHandler = Handler(Looper.getMainLooper())
     private var tickRunnable: Runnable? = null
 
@@ -155,20 +118,17 @@ class ParentalAccessibilityService : AccessibilityService() {
 
     private var screenStateReceiverRegistered = false
 
-    // Cada vez que a tela liga de novo, sorteia uma cor nova pra tela de bloqueio (pedido
-    // explícito do usuário: "faça o degradê e cor de fundo das telas de bloqueio mudar
-    // sempre que a tela apagar e ativar de novo" — ver GuardianPrefs.rotateLockAccentColors)
-    // e manda o LockOverlayService se reconstruir com ela, caso já esteja mostrando algo.
-    // Registrado aqui (não no LockOverlayService) porque este é o único componente do app
-    // garantido vivo o tempo todo — o serviço da sobreposição só existe enquanto há um
-    // bloqueio ativo.
+    // Tela ligando/apagando: pausa/retoma o tempo liberado por PIN e reavalia o bloqueio.
+    // Registrado aqui porque este é o único componente garantido vivo o tempo todo.
     private val screenStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                // Tela apagada: o tempo liberado por PIN/padrão para de contar.
+                GuardianPrefs.settlePinOverride(this@ParentalAccessibilityService, false)
+                return
+            }
             if (intent?.action != Intent.ACTION_SCREEN_ON) return
-            GuardianPrefs.rotateLockAccentColors(this@ParentalAccessibilityService)
-            val refreshIntent = Intent(this@ParentalAccessibilityService, LockOverlayService::class.java)
-            refreshIntent.action = "REFRESH_ACCENT"
-            startService(refreshIntent)
+            GuardianPrefs.settlePinOverride(this@ParentalAccessibilityService, true)
             // Também reavalia o bloqueio normalmente — cobre o caso de algo ter mudado
             // (regra do pai, tarefa, horário) enquanto a tela estava desligada.
             reevaluateBlockState()
@@ -181,7 +141,8 @@ class ParentalAccessibilityService : AccessibilityService() {
         startUsageTicker()
         startRuleSyncLoop()
         if (!screenStateReceiverRegistered) {
-            registerReceiver(screenStateReceiver, IntentFilter(Intent.ACTION_SCREEN_ON))
+            registerReceiver(screenStateReceiver, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) })
+            GuardianPrefs.settlePinOverride(this, (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true)
             screenStateReceiverRegistered = true
         }
         // Liga o watchdog externo (ver PermissionWatchdog) assim que a Acessibilidade é
@@ -248,6 +209,7 @@ class ParentalAccessibilityService : AccessibilityService() {
     private fun tickUsageOnce() {
         val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
         val screenOn = powerManager?.isInteractive ?: true
+        GuardianPrefs.settlePinOverride(this, screenOn)
         if (screenOn) {
             GuardianPrefs.incrementUsedMinutesToday(this)
             // Consome 1min da liberação manual "tempo de uso" em andamento, se houver uma
@@ -421,6 +383,7 @@ class ParentalAccessibilityService : AccessibilityService() {
                         blockedPackages = blockedPackages,
                         alwaysAvailablePackages = alwaysAvailablePackages,
                         unlockPinHash = if (json.isNull("unlockPinHash")) null else json.optString("unlockPinHash", null),
+                        unlockPatternHash = if (json.isNull("unlockPatternHash")) null else json.optString("unlockPatternHash", null),
                         emergencyPhone = if (json.isNull("emergencyPhone")) null else json.optString("emergencyPhone", null),
                         rawTasksJson = body,
                         // Ver parent:grant_bonus_time — 0/ausente = nenhuma liberação manual ativa agora.

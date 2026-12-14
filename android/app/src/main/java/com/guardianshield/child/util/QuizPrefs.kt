@@ -32,6 +32,7 @@ object QuizPrefs {
     private const val K_LAST_ROUND_AT = "quizLastRoundAt"
     private const val K_BONUS_DATE = "quizBonusDate"
     private const val K_BONUS_TODAY = "quizBonusToday"
+    private const val K_OVERFLOW = "quizOverflowToday"
     private const val K_RECENT = "quizRecentIds"
     private const val K_REMOTE = "quizRemoteManaged"
     private const val K_REMOTE_QUESTIONS = "quizRemoteQuestions"
@@ -96,13 +97,24 @@ object QuizPrefs {
     fun bonusToday(c: Context): Int =
         if (p(c).getString(K_BONUS_DATE, null) == today()) p(c).getInt(K_BONUS_TODAY, 0) else 0
 
+    /** Quanto já se usou além do limite (ex.: depois de um PIN) quando o quiz rendeu minutos —
+     * sem somar isso, os minutos ganhos não desbloqueariam nada. Não conta no teto diário. */
+    fun overflowToday(c: Context): Int =
+        if (p(c).getString(K_BONUS_DATE, null) == today()) p(c).getInt(K_OVERFLOW, 0) else 0
+
+    /** Quanto a pergunta vale: o valor definido pelos pais nela, ou o padrão do quiz. */
+    fun worth(c: Context, question: Question): Int = question.minutes ?: minutesPerQuestion(c)
+
     fun capRemaining(c: Context): Int = (dailyCapMinutes(c) - bonusToday(c)).coerceAtLeast(0)
 
     /** Soma minutos ao limite de hoje respeitando o teto diário; devolve quantos entraram de fato. */
     fun grant(c: Context, minutes: Int): Int {
         val granted = minutes.coerceAtMost(capRemaining(c)).coerceAtLeast(0)
         if (granted > 0) {
-            p(c).edit().putString(K_BONUS_DATE, today()).putInt(K_BONUS_TODAY, bonusToday(c) + granted).apply()
+            val over = (GuardianPrefs.usedMinutesToday(c) - GuardianPrefs.effectiveDailyLimitMinutes(c)).coerceAtLeast(0)
+            val bonus = bonusToday(c) + granted
+            val overflow = overflowToday(c) + over
+            p(c).edit().putString(K_BONUS_DATE, today()).putInt(K_BONUS_TODAY, bonus).putInt(K_OVERFLOW, overflow).apply()
         }
         return granted
     }
@@ -134,7 +146,7 @@ object QuizPrefs {
     }
 
     // --- Banco de perguntas (assets/quiz_questions.json) ---
-    data class Question(val id: Int, val subject: String, val text: String, val options: List<String>, val answer: Int)
+    data class Question(val id: Int, val subject: String, val text: String, val options: List<String>, val answer: Int, val minutes: Int? = null)
 
     private fun parseQuestions(raw: String): List<Question> = try {
         val arr = JSONArray(raw)
@@ -146,7 +158,7 @@ object QuizPrefs {
             val text = o.getString("q")
             if (options.size < 2 || answer !in options.indices) null
             // id = hash do texto: estável mesmo quando a lista de perguntas muda.
-            else Question(text.hashCode(), o.optString("subject"), text, options, answer)
+            else Question(text.hashCode(), o.optString("subject"), text, options, answer, o.optInt("minutes", 0).takeIf { it in 1..120 })
         }
     } catch (e: Exception) { emptyList() }
 

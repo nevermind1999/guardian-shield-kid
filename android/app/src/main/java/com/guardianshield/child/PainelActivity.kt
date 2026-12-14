@@ -42,6 +42,9 @@ import androidx.core.view.WindowInsetsCompat
 import com.guardianshield.child.util.AppRepository
 import com.guardianshield.child.util.AppUpdater
 import com.guardianshield.child.util.GuardianPrefs
+import com.guardianshield.child.util.QuizPrefs
+import com.guardianshield.child.util.Ui
+import com.guardianshield.child.util.Ui.margins
 import com.guardianshield.child.util.NetworkHelper
 import com.guardianshield.child.util.PermissionWatchdog
 import java.util.concurrent.Executors
@@ -170,6 +173,7 @@ class PainelActivity : AppCompatActivity() {
         botaoParear.alpha = 0.45f
         botaoParear.setOnClickListener { parear() }
         botaoPedirTempo.setOnClickListener { abrirPedidoTempo() }
+        findViewById<Button>(R.id.painelQuizBotao).setOnClickListener { startActivity(Intent(this, QuizActivity::class.java)) }
 
         rodape.text = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL} · versão ${BuildConfig.VERSION_NAME} (${BuildConfig.GIT_SHA})"
 
@@ -216,11 +220,12 @@ class PainelActivity : AppCompatActivity() {
         subtitulo.text = if (pareado) "Conectado ao celular dos pais" else "Ainda não conectado"
         val servidorOk = GuardianPrefs.lastWorkingServerUrl(this) != null
         statusSync.text = when {
-            !pareado -> "⚪ Sem conexão"
-            servidorOk -> "🟢 Sincronizado"
-            else -> "🟡 Aguardando"
+            !pareado -> "Sem conexão"
+            servidorOk -> "Sincronizado"
+            else -> "Aguardando"
         }
         atualizarTempo()
+        atualizarTarefas()
         atualizarChecklist()
     }
 
@@ -251,7 +256,7 @@ class PainelActivity : AppCompatActivity() {
         tempoValor.setTextColor(if (bloqueio != null) cor else ContextCompat.getColor(this, R.color.painelTexto))
 
         tempoDetalhe.text = if (bloqueio != null) {
-            "🔒 $bloqueio"
+            bloqueio
         } else {
             "Usou ${formatarMinutos(usado)} de ${formatarMinutos(limite)} hoje"
         }
@@ -264,6 +269,39 @@ class PainelActivity : AppCompatActivity() {
             h == 0 -> "${m}min"
             m == 0 -> "${h}h"
             else -> "${h}h ${m}min"
+        }
+    }
+
+    // ============================== tarefas do dia ==============================
+
+    /** A foto é tirada e enviada pela Home (ver LauncherHomeActivity.handleTaskCameraIntentExtra). */
+    private fun atualizarTarefas() {
+        val caixa = findViewById<LinearLayout>(R.id.painelTarefas)
+        findViewById<View>(R.id.painelQuizBotao).visibility = if (QuizPrefs.enabled(this)) View.VISIBLE else View.GONE
+        val tarefas = if (GuardianPrefs.isPaired(this)) GuardianPrefs.parsedTodayTasks(this) else emptyList()
+        caixa.removeAllViews()
+        caixa.visibility = if (tarefas.isEmpty()) View.GONE else View.VISIBLE
+        if (tarefas.isEmpty()) return
+        caixa.addView(Ui.text(this, "Tarefas de hoje", 13f, Ui.col(Ui.MUTED), bold = true).margins(this, 4, 0, 4, 8))
+        tarefas.forEach { tarefa ->
+            val aberta = tarefa.status == "pending" || tarefa.status == "rejected"
+            val situacao = when (tarefa.status) {
+                "approved" -> "Aprovada"
+                "submitted" -> "Aguardando aprovação"
+                "rejected" -> tarefa.rejectedReason?.let { "Recusada: $it" } ?: "Recusada. Envie outra foto"
+                else -> "Toque para enviar a foto"
+            }
+            val premio = Ui.text(this, "+${tarefa.rewardMinutes} min", 13f, Ui.col(Ui.MUTED)).apply { layoutParams = Ui.lp(Ui.WRAP) }
+            val icone = if (aberta) R.drawable.gp_camera else if (tarefa.status == "approved") R.drawable.gp_ok else R.drawable.gp_time
+            caixa.addView(Ui.option(this, icone, tarefa.title, situacao, bg = Ui.col(Ui.CARD), stroke = 0, trailing = premio,
+                onClick = if (aberta) ({
+                    startActivity(
+                        Intent(this, LauncherHomeActivity::class.java)
+                            .putExtra("openTaskCameraForId", tarefa.id)
+                            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    )
+                    finish()
+                }) else null).margins(this, bottom = 8))
         }
     }
 

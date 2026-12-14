@@ -198,6 +198,9 @@ class HomeGridAdapter(
         ) {
             iconImage.setImageDrawable(app.icon)
             labelText.text = app.label
+            val size = (GuardianPrefs.iconSizeDp(itemView.context) * itemView.resources.displayMetrics.density).toInt()
+            if (iconFrame.layoutParams.width != size) iconFrame.layoutParams = iconFrame.layoutParams.apply { width = size; height = size }
+            labelText.visibility = if (GuardianPrefs.showAppNames(itemView.context)) View.VISIBLE else View.GONE
             lockIcon.visibility = if (blocked) View.VISIBLE else View.GONE
             alwaysAvailableBadge.visibility = if (alwaysAvailable) View.VISIBLE else View.GONE
             iconFrame.alpha = if (blocked) 0.35f else 1f
@@ -211,7 +214,7 @@ class HomeGridAdapter(
                 iconFrame.setOnClickListener {
                     val reason = GuardianPrefs.currentGlobalBlockLabel(it.context)
                         ?: "${app.label} foi bloqueado pelos seus pais"
-                    Toast.makeText(it.context, "🔒 $reason", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(it.context, reason, Toast.LENGTH_SHORT).show()
                 }
             } else {
                 iconImage.colorFilter = null
