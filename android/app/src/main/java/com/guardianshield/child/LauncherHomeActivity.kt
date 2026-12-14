@@ -12,6 +12,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.SurfaceTexture
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
@@ -55,6 +56,7 @@ import com.guardianshield.child.model.AppEntry
 import com.guardianshield.child.util.AppRepository
 import com.guardianshield.child.services.ParentalAccessibilityService
 import com.guardianshield.child.util.GuardianPrefs
+import com.guardianshield.child.util.QuizPrefs
 import com.guardianshield.child.util.HomeSnapshot
 import com.guardianshield.child.util.PermissionWatchdog
 import com.guardianshield.child.util.ServerConfig
@@ -254,6 +256,7 @@ class LauncherHomeActivity : AppCompatActivity() {
         workspace = findViewById(R.id.homeWorkspace)
         videoWallpaper = findViewById(R.id.videoWallpaper)
         tasksSectionContainer = findViewById(R.id.tasksSectionContainer)
+        setupQuizButton()
         tasksSectionTitle = findViewById(R.id.tasksSectionTitle)
         tasksRecyclerView = findViewById(R.id.tasksRecyclerView)
 
@@ -353,6 +356,7 @@ class LauncherHomeActivity : AppCompatActivity() {
         refreshInstalledAppsAndGrid()
         resumeVideoWallpaper()
         scheduleBackdropCapture()
+        refreshQuizCard()
     }
 
     private val backdropCaptureRunnable = Runnable {
@@ -594,6 +598,22 @@ class LauncherHomeActivity : AppCompatActivity() {
         private const val WIDGET_TASKS = "widget:tasks"
     }
 
+    private lateinit var quizButton: Button
+
+    /** Botão "🧠 Quiz" na barra de status: abre a QuizActivity; mostra a pausa quando há. */
+    private fun setupQuizButton() {
+        quizButton = findViewById(R.id.quizButton)
+        quizButton.setOnClickListener { startActivity(Intent(this, QuizActivity::class.java)) }
+        refreshQuizCard()
+    }
+
+    private fun refreshQuizCard() {
+        if (!::quizButton.isInitialized) return
+        val cooldown = QuizPrefs.cooldownRemainingSeconds(this)
+        quizButton.visibility = if (QuizPrefs.enabled(this)) View.VISIBLE else View.GONE
+        quizButton.text = if (cooldown > 0) "🧠 Quiz · ${(cooldown + 59) / 60}min" else "🧠 Quiz"
+    }
+
     /** Move relógio, status e tarefas pra dentro da grade (cada um num quadro com respiro)
      * e liga os gestos de toque e segure. */
     private fun setupWorkspace() {
@@ -603,7 +623,7 @@ class LauncherHomeActivity : AppCompatActivity() {
             WIDGET_STATUS to findViewById<View>(R.id.statusPill),
             WIDGET_TASKS to tasksSectionContainer
         ).forEach { (key, view) ->
-            (view.parent as ViewGroup).removeView(view)
+            (view.parent as? ViewGroup)?.removeView(view)
             val frame = FrameLayout(this)
             val pad = 6.dp
             frame.setPadding(pad, pad, pad, pad)
@@ -999,7 +1019,7 @@ class LauncherHomeActivity : AppCompatActivity() {
         val level = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         batteryText.text = "🔋 $level%"
 
-        val dailyLimit = GuardianPrefs.dailyLimitMinutes(this)
+        val dailyLimit = GuardianPrefs.effectiveDailyLimitMinutes(this)
         val used = GuardianPrefs.usedMinutesToday(this)
         val remaining = (dailyLimit - used).coerceAtLeast(0)
         remainingTimeText.text = when {

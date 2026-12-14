@@ -29,6 +29,7 @@ import com.guardianshield.child.LauncherHomeActivity
 import com.guardianshield.child.util.AppRepository
 import com.guardianshield.child.util.GuardianPrefs
 import com.guardianshield.child.util.PermissionWatchdog
+import com.guardianshield.child.util.QuizPrefs
 import com.guardianshield.child.util.ServerConfig
 import java.net.HttpURLConnection
 import java.net.URL
@@ -438,6 +439,7 @@ class ParentalAccessibilityService : AccessibilityService() {
                         scheduledBlockLabel = if (json.isNull("scheduledBlockLabel")) null else json.optString("scheduledBlockLabel", null),
                         scheduledBlockEndsAt = if (json.isNull("scheduledBlockEndsAt")) null else json.optString("scheduledBlockEndsAt", null)
                     )
+                    QuizPrefs.applyRemote(this, json.optJSONObject("quiz"))
                     notifyRuleChangesIfAny(wasPauseAllActive, previousDailyLimit, previousBlockedPackages, newIsPauseAllActive, newDailyLimit, blockedPackages)
                     // "Zerar tempo usado hoje" (botão do app do pai) — zera o contador
                     // LOCAL de verdade (é ele quem decide o bloqueio por tempo esgotado,

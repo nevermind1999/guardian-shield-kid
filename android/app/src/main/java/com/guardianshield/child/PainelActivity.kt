@@ -226,7 +226,7 @@ class PainelActivity : AppCompatActivity() {
 
     private fun atualizarTempo() {
         if (!GuardianPrefs.isPaired(this)) return
-        val limite = GuardianPrefs.dailyLimitMinutes(this)
+        val limite = GuardianPrefs.effectiveDailyLimitMinutes(this)
         val usado = GuardianPrefs.usedMinutesToday(this)
         val bloqueio = GuardianPrefs.currentGlobalBlockLabel(this)
         val liberacao = GuardianPrefs.parentTimeGrantRemainingMinutes(this)

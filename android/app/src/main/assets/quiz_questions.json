@@ -1,0 +1,541 @@
+[
+ {
+  "subject": "Matemática",
+  "q": "Quanto é 7 × 8?",
+  "options": [
+   "54",
+   "56",
+   "58",
+   "64"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Matemática",
+  "q": "Quanto é 144 ÷ 12?",
+  "options": [
+   "10",
+   "11",
+   "12",
+   "14"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Matemática",
+  "q": "Qual é o resultado de 15 + 28?",
+  "options": [
+   "33",
+   "41",
+   "43",
+   "45"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Matemática",
+  "q": "Quantos lados tem um hexágono?",
+  "options": [
+   "5",
+   "6",
+   "7",
+   "8"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Matemática",
+  "q": "Quanto é metade de 90?",
+  "options": [
+   "35",
+   "40",
+   "45",
+   "50"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Matemática",
+  "q": "Qual número é primo?",
+  "options": [
+   "9",
+   "15",
+   "21",
+   "13"
+  ],
+  "answer": 3
+ },
+ {
+  "subject": "Matemática",
+  "q": "Quanto é 25% de 200?",
+  "options": [
+   "25",
+   "40",
+   "50",
+   "75"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Matemática",
+  "q": "Quanto é 9²?",
+  "options": [
+   "18",
+   "72",
+   "81",
+   "99"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Matemática",
+  "q": "Se 1 caneta custa R$ 3, quanto custam 6 canetas?",
+  "options": [
+   "R$ 9",
+   "R$ 15",
+   "R$ 18",
+   "R$ 21"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Matemática",
+  "q": "Quantos minutos tem 1 hora e meia?",
+  "options": [
+   "60",
+   "75",
+   "90",
+   "120"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Matemática",
+  "q": "Qual é o próximo número da sequência: 2, 4, 8, 16, …?",
+  "options": [
+   "18",
+   "24",
+   "30",
+   "32"
+  ],
+  "answer": 3
+ },
+ {
+  "subject": "Matemática",
+  "q": "Quantos graus tem um ângulo reto?",
+  "options": [
+   "45",
+   "90",
+   "120",
+   "180"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Português",
+  "q": "Qual palavra está escrita corretamente?",
+  "options": [
+   "exceção",
+   "excessão",
+   "esceção",
+   "exeção"
+  ],
+  "answer": 0
+ },
+ {
+  "subject": "Português",
+  "q": "Qual é o plural de \"cidadão\"?",
+  "options": [
+   "cidadões",
+   "cidadães",
+   "cidadãos",
+   "cidadans"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Português",
+  "q": "Qual é o antônimo de \"generoso\"?",
+  "options": [
+   "bondoso",
+   "egoísta",
+   "alegre",
+   "forte"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Português",
+  "q": "Qual frase usa \"mas\" e \"mais\" corretamente?",
+  "options": [
+   "Quero mais suco, mas não tenho.",
+   "Quero mas suco, mais não tenho.",
+   "Quero mais suco, mais não tenho.",
+   "Quero mas suco, mas não tenho."
+  ],
+  "answer": 0
+ },
+ {
+  "subject": "Português",
+  "q": "Qual é o aumentativo de \"casa\"?",
+  "options": [
+   "casinha",
+   "casebre",
+   "casarão",
+   "casal"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Português",
+  "q": "Em \"O gato dorme\", qual é o verbo?",
+  "options": [
+   "O",
+   "gato",
+   "dorme",
+   "Nenhum"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Português",
+  "q": "Quantas sílabas tem a palavra \"borboleta\"?",
+  "options": [
+   "3",
+   "4",
+   "5",
+   "6"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Português",
+  "q": "Qual palavra é acentuada por ser oxítona terminada em \"a\"?",
+  "options": [
+   "sofá",
+   "mesa",
+   "livro",
+   "janela"
+  ],
+  "answer": 0
+ },
+ {
+  "subject": "Ciências",
+  "q": "Qual planeta é conhecido como Planeta Vermelho?",
+  "options": [
+   "Vênus",
+   "Júpiter",
+   "Marte",
+   "Saturno"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ciências",
+  "q": "Qual gás as plantas absorvem para fazer fotossíntese?",
+  "options": [
+   "Oxigênio",
+   "Gás carbônico",
+   "Nitrogênio",
+   "Hélio"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ciências",
+  "q": "Qual é o maior órgão do corpo humano?",
+  "options": [
+   "Fígado",
+   "Cérebro",
+   "Pulmão",
+   "Pele"
+  ],
+  "answer": 3
+ },
+ {
+  "subject": "Ciências",
+  "q": "Quantos planetas tem o Sistema Solar?",
+  "options": [
+   "7",
+   "8",
+   "9",
+   "10"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ciências",
+  "q": "A água ferve, ao nível do mar, a quantos graus Celsius?",
+  "options": [
+   "50",
+   "80",
+   "100",
+   "120"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ciências",
+  "q": "Qual animal é um mamífero?",
+  "options": [
+   "Tubarão",
+   "Golfinho",
+   "Sapo",
+   "Pinguim"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ciências",
+  "q": "Qual parte da planta absorve água do solo?",
+  "options": [
+   "Folha",
+   "Flor",
+   "Raiz",
+   "Fruto"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ciências",
+  "q": "Qual é a estrela que ilumina a Terra?",
+  "options": [
+   "Lua",
+   "Sol",
+   "Sirius",
+   "Marte"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ciências",
+  "q": "Quantos ossos, aproximadamente, tem o corpo de um adulto?",
+  "options": [
+   "106",
+   "206",
+   "306",
+   "406"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Geografia",
+  "q": "Qual é a capital do Brasil?",
+  "options": [
+   "Rio de Janeiro",
+   "São Paulo",
+   "Brasília",
+   "Salvador"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Geografia",
+  "q": "Qual é o maior oceano do mundo?",
+  "options": [
+   "Atlântico",
+   "Índico",
+   "Ártico",
+   "Pacífico"
+  ],
+  "answer": 3
+ },
+ {
+  "subject": "Geografia",
+  "q": "Em qual continente fica o Egito?",
+  "options": [
+   "Ásia",
+   "África",
+   "Europa",
+   "Oceania"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Geografia",
+  "q": "Qual é o maior rio do Brasil em volume de água?",
+  "options": [
+   "São Francisco",
+   "Amazonas",
+   "Paraná",
+   "Tocantins"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Geografia",
+  "q": "Qual país tem o formato de uma bota?",
+  "options": [
+   "Espanha",
+   "França",
+   "Itália",
+   "Grécia"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Geografia",
+  "q": "Quantos estados tem o Brasil (sem contar o Distrito Federal)?",
+  "options": [
+   "24",
+   "25",
+   "26",
+   "27"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Geografia",
+  "q": "Qual é o menor continente do mundo?",
+  "options": [
+   "Europa",
+   "Oceania",
+   "Antártida",
+   "América do Sul"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "História",
+  "q": "Quem descobriu o Brasil, em 1500, segundo a história oficial?",
+  "options": [
+   "Cristóvão Colombo",
+   "Pedro Álvares Cabral",
+   "Dom Pedro I",
+   "Vasco da Gama"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "História",
+  "q": "Em que ano o Brasil declarou a independência de Portugal?",
+  "options": [
+   "1500",
+   "1822",
+   "1889",
+   "1930"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "História",
+  "q": "Qual povo construiu as pirâmides de Gizé?",
+  "options": [
+   "Romanos",
+   "Gregos",
+   "Egípcios",
+   "Maias"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "História",
+  "q": "Quem foi o primeiro presidente do Brasil?",
+  "options": [
+   "Getúlio Vargas",
+   "Deodoro da Fonseca",
+   "Juscelino Kubitschek",
+   "Dom Pedro II"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Cultura geral",
+  "q": "Quantas cores tem o arco-íris?",
+  "options": [
+   "5",
+   "6",
+   "7",
+   "8"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Cultura geral",
+  "q": "Qual instrumento tem teclas brancas e pretas?",
+  "options": [
+   "Violão",
+   "Piano",
+   "Flauta",
+   "Bateria"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Cultura geral",
+  "q": "Qual é o idioma mais falado no Brasil?",
+  "options": [
+   "Espanhol",
+   "Inglês",
+   "Português",
+   "Francês"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Cultura geral",
+  "q": "Quantos jogadores de cada time ficam em campo numa partida de futebol?",
+  "options": [
+   "9",
+   "10",
+   "11",
+   "12"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Cultura geral",
+  "q": "Quantos dias tem um ano bissexto?",
+  "options": [
+   "364",
+   "365",
+   "366",
+   "367"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Cultura geral",
+  "q": "Qual destes é um animal que bota ovos?",
+  "options": [
+   "Cachorro",
+   "Vaca",
+   "Galinha",
+   "Cavalo"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Cultura geral",
+  "q": "Qual é o resultado da mistura de azul e amarelo?",
+  "options": [
+   "Verde",
+   "Roxo",
+   "Laranja",
+   "Marrom"
+  ],
+  "answer": 0
+ },
+ {
+  "subject": "Cultura geral",
+  "q": "Em inglês, como se diz \"cachorro\"?",
+  "options": [
+   "Cat",
+   "Dog",
+   "Bird",
+   "Fish"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Cultura geral",
+  "q": "Qual é a moeda do Brasil?",
+  "options": [
+   "Dólar",
+   "Peso",
+   "Real",
+   "Euro"
+  ],
+  "answer": 2
+ }
+]

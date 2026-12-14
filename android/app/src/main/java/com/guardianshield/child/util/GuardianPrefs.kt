@@ -54,6 +54,11 @@ object GuardianPrefs {
     fun dailyLimitMinutes(context: Context): Int =
         of(context).getInt("dailyLimitMinutes", 120)
 
+    /** Limite do dia já somado aos minutos ganhos no quiz (ver QuizPrefs). Usar este pra
+     * decidir bloqueio e mostrar tempo restante; [dailyLimitMinutes] é só o valor do pai. */
+    fun effectiveDailyLimitMinutes(context: Context): Int =
+        dailyLimitMinutes(context) + QuizPrefs.bonusToday(context)
+
     // --- Tempo de tela usado hoje: contado localmente pelo ParentalAccessibilityService
     // (ele fica vivo o tempo todo enquanto a Acessibilidade estiver habilitada, diferente
     // da WebView/React que só existe quando a criança abre as Configurações). Zera sozinho
@@ -76,7 +81,7 @@ object GuardianPrefs {
 
     fun isDailyLimitExceeded(context: Context): Boolean {
         if (isParentTimeGrantActive(context)) return false
-        return usedMinutesToday(context) >= dailyLimitMinutes(context)
+        return usedMinutesToday(context) >= effectiveDailyLimitMinutes(context)
     }
 
     // --- Liberação manual do pai, escolhida na hora pelo app (ver parent:grant_bonus_time
@@ -159,7 +164,7 @@ object GuardianPrefs {
      * acaba E o limite do dia já foi usado — daí o maior dos dois. */
     fun minutesUntilTimeBlock(context: Context): Int? {
         if (isPauseAllActive(context)) return null
-        val dailyRemaining = (dailyLimitMinutes(context) - usedMinutesToday(context)).coerceAtLeast(0)
+        val dailyRemaining = (effectiveDailyLimitMinutes(context) - usedMinutesToday(context)).coerceAtLeast(0)
         val grantRemaining = if (isParentTimeGrantActive(context)) parentTimeGrantRemainingMinutes(context) else 0
         return maxOf(dailyRemaining, grantRemaining)
     }
@@ -168,7 +173,7 @@ object GuardianPrefs {
     fun currentTimeWindowKey(context: Context): String {
         val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
         val grant = if (isParentTimeGrantActive(context)) parentTimeGrantId(context) else 0L
-        return "$today|${dailyLimitMinutes(context)}|$grant"
+        return "$today|${effectiveDailyLimitMinutes(context)}|$grant"
     }
 
     fun hasWarnedLowTime(context: Context, windowKey: String): Boolean =
@@ -476,6 +481,7 @@ object GuardianPrefs {
      */
     fun forgetPairing(context: Context) {
         setDeviceToken(context, null)
+        QuizPrefs.clearRemote(context)
         saveRulesSync(
             context,
             unlockMode = "off",
