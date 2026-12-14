@@ -276,10 +276,9 @@ class ParentalAccessibilityService : AccessibilityService() {
             // Histórico de apps abertos: mesmo ritmo da localização (a cada ciclo, 60s)
             // — é o tipo de coisa que o pai quer ver fresco, não só a cada ~5min.
             postUsageHistory()
-            // Bateria/wifi/modelo: sozinho a cada ~5min (tickCount % 5, mesmo ritmo dos
-            // apps instalados), ou na hora se o pai clicou "sincronizar" no header
-            // (deviceSyncRequested) — sem esperar o próximo ciclo de 5min.
-            if (tickCount % 5 == 0 || syncFlags.forceDeviceSync) postDeviceTelemetry()
+            // Tempo usado, bateria e rede: a cada ciclo (60s), pro app do pai mostrar o
+            // tempo de tela atual (antes era a cada ~5min).
+            postDeviceTelemetry()
         }
     }
 
@@ -571,6 +570,7 @@ class ParentalAccessibilityService : AccessibilityService() {
             .put("networkType", currentNetworkDescription())
             .put("deviceModel", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
             .put("usedMinutesToday", GuardianPrefs.usedMinutesToday(this))
+            .put("quizBonusMinutes", QuizPrefs.bonusToday(this))
             // Progresso da liberação "tempo de uso" em andamento — só pro app do pai mostrar
             // "usou Ymin de Xmin liberados" (ver TimeRequestsFragment); o bloqueio em si já
             // é decidido 100% local (GuardianPrefs.isParentTimeGrantActive), não depende
