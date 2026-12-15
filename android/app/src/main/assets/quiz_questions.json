@@ -537,5 +537,405 @@
    "Euro"
   ],
   "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (ave que voa e canta)",
+  "options": [
+   "pásaro",
+   "pássaro",
+   "páçaro"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (fruta de casca aveludada)",
+  "options": [
+   "pêsego",
+   "pêssego",
+   "pêcego"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (serve para varrer a casa)",
+  "options": [
+   "vaçoura",
+   "vasoura",
+   "vassoura"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (onde você apoia a cabeça para dormir)",
+  "options": [
+   "traveseiro",
+   "travesseiro",
+   "traveçeiro"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (quem ensina na escola)",
+  "options": [
+   "profeçor",
+   "professor",
+   "profesor"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (sair para se divertir)",
+  "options": [
+   "paçeio",
+   "paseio",
+   "passeio"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (aquilo sobre o que se conversa)",
+  "options": [
+   "assunto",
+   "asunto",
+   "açunto"
+  ],
+  "answer": 0
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (um ser humano)",
+  "options": [
+   "peçoa",
+   "pesoa",
+   "pessoa"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (o cachorro adora roer)",
+  "options": [
+   "oso",
+   "oço",
+   "osso"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (flor amarela que acompanha a luz)",
+  "options": [
+   "giraçol",
+   "girasol",
+   "girassol"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (macarrão é um tipo de...)",
+  "options": [
+   "maça",
+   "masa",
+   "massa"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (quem está atrasado tem...)",
+  "options": [
+   "pressa",
+   "preça",
+   "presa"
+  ],
+  "answer": 0
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (uma tarefa importante)",
+  "options": [
+   "mição",
+   "misão",
+   "missão"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (o número 60)",
+  "options": [
+   "sesenta",
+   "seçenta",
+   "sessenta"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (a sua turma na escola)",
+  "options": [
+   "classe",
+   "clase",
+   "claçe"
+  ],
+  "answer": 0
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (fruta vermelha ou verde)",
+  "options": [
+   "massã",
+   "masã",
+   "maçã"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (onde se usa o boné)",
+  "options": [
+   "cabeça",
+   "cabessa",
+   "cabesa"
+  ],
+  "answer": 0
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (fica entre o ombro e a mão)",
+  "options": [
+   "brasso",
+   "braço",
+   "braso"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (lugar com bancos e árvores na cidade)",
+  "options": [
+   "prassa",
+   "prasa",
+   "praça"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (refeição do meio-dia)",
+  "options": [
+   "almoso",
+   "almoço",
+   "almosso"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (deixa o suco doce)",
+  "options": [
+   "assúcar",
+   "açúcar",
+   "asúcar"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (menino ou menina)",
+  "options": [
+   "criansa",
+   "criança",
+   "crianssa"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (faz rir no circo)",
+  "options": [
+   "palhasso",
+   "palhaço",
+   "palhaso"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (o dever de casa)",
+  "options": [
+   "lição",
+   "lisão",
+   "lissão"
+  ],
+  "answer": 0
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (bate dentro do peito)",
+  "options": [
+   "coração",
+   "corasão",
+   "corassão"
+  ],
+  "answer": 0
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (o contrário de fim)",
+  "options": [
+   "começo",
+   "comesso",
+   "comeso"
+  ],
+  "answer": 0
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (quem acredita que vai dar certo tem...)",
+  "options": [
+   "esperança",
+   "esperanssa",
+   "esperansa"
+  ],
+  "answer": 0
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (movimento no ritmo da música)",
+  "options": [
+   "dansa",
+   "danssa",
+   "dança"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (roupa que cobre as pernas)",
+  "options": [
+   "calsa",
+   "calça",
+   "calssa"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (felino pintado das florestas do Brasil)",
+  "options": [
+   "onssa",
+   "onsa",
+   "onça"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (como você fica depois de correr muito)",
+  "options": [
+   "cansado",
+   "cançado",
+   "canssado"
+  ],
+  "answer": 0
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (quem mal consegue esperar está...)",
+  "options": [
+   "ansioso",
+   "ançioso",
+   "ancioso"
+  ],
+  "answer": 0
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (pausa para recuperar as energias)",
+  "options": [
+   "descansso",
+   "descanso",
+   "descanço"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (animal grande e peludo que gosta de mel)",
+  "options": [
+   "ursso",
+   "urço",
+   "urso"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (fica na calça e guarda moedas)",
+  "options": [
+   "bolsso",
+   "bolço",
+   "bolso"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (ave parecida com o pato, de pescoço comprido)",
+  "options": [
+   "gansso",
+   "ganço",
+   "ganso"
+  ],
+  "answer": 2
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (um bate-papo)",
+  "options": [
+   "converssa",
+   "conversa",
+   "converça"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (uma ideia na sua mente)",
+  "options": [
+   "pençamento",
+   "pensamento",
+   "penssamento"
+  ],
+  "answer": 1
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (o que o parquinho oferece)",
+  "options": [
+   "diversão",
+   "diverção",
+   "diverssão"
+  ],
+  "answer": 0
+ },
+ {
+  "subject": "Ortografia",
+  "q": "Como se escreve? (viagem em grupo com a escola)",
+  "options": [
+   "excursão",
+   "excurssão",
+   "excurção"
+  ],
+  "answer": 0
  }
 ]
