@@ -249,7 +249,8 @@ object GuardianPrefs {
         parentTimeGrantUntil: Long = 0L,
         parentTimeGrantMode: String = "clock",
         parentTimeGrantUsageMinutesTotal: Int = 0,
-        parentTimeGrantId: Long = 0L
+        parentTimeGrantId: Long = 0L,
+        lockStyle: String = "screen"
     ) {
         val prefs = of(context)
         // Liberação "usage" nova (grantId mudou desde o último poll): zera o contador de
@@ -257,6 +258,7 @@ object GuardianPrefs {
         val isNewGrant = parentTimeGrantId != 0L && parentTimeGrantId != prefs.getLong(KEY_PARENT_TIME_GRANT_ID, 0L)
 
         val editor = prefs.edit()
+            .putString(KEY_LOCK_STYLE, lockStyle)
             .putString(KEY_TASK_UNLOCK_MODE, unlockMode)
             .putString(KEY_TASKS_SYNC_JSON, rawTasksJson)
             .putInt("dailyLimitMinutes", dailyLimitMinutes)
@@ -273,6 +275,29 @@ object GuardianPrefs {
         if (emergencyPhone != null) editor.putString(KEY_EMERGENCY_PHONE, emergencyPhone) else editor.remove(KEY_EMERGENCY_PHONE)
         editor.apply()
     }
+
+    // --- Como o celular trava (escolha do pai) ---
+    private const val KEY_LOCK_STYLE = "lockStyle"
+    private const val KEY_EMERGENCY_CALL_UNTIL = "emergencyCallAllowedUntil"
+
+    /** true = sem tela cheia: a Home fica aberta com os apps travados e os botões de liberar. */
+    fun isHomeLock(context: Context): Boolean = of(context).getString(KEY_LOCK_STYLE, "screen") == "home"
+
+    /** Aberta pelo botão de emergência: deixa o discador passar pelo bloqueio por alguns minutos. */
+    fun allowEmergencyCall(context: Context) {
+        of(context).edit().putLong(KEY_EMERGENCY_CALL_UNTIL, System.currentTimeMillis() + 3 * 60_000L).apply()
+    }
+
+    fun isEmergencyCallAllowed(context: Context): Boolean =
+        System.currentTimeMillis() < of(context).getLong(KEY_EMERGENCY_CALL_UNTIL, 0L)
+
+    /** O quiz só devolve tempo: não vale em pausa, horário bloqueado ou tarefa pendente. */
+    fun isTimeTheOnlyBlock(context: Context): Boolean = !isPauseAllActive(context) && !isScheduledBlockActive(context) &&
+        !isTaskGateBlocking(context) && isDailyLimitExceeded(context)
+
+    /** Todos os ícones travados: bloqueio geral em vigor (não vale durante um tempo liberado). */
+    fun allAppsLocked(context: Context): Boolean =
+        currentGlobalBlockLabel(context) != null && (isPauseAllActive(context) || isHomeLock(context))
 
     // --- Telefone de emergência: o pai cadastra no app dele; o botão "🚨 Emergência" (Home
     // e tela de bloqueio) abre o discador do sistema já com esse número, sem exigir a

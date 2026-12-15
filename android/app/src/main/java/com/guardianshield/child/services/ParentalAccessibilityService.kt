@@ -391,7 +391,8 @@ class ParentalAccessibilityService : AccessibilityService() {
                         // "clock" (tempo corrido) ou "usage" (tempo de uso) — ver GuardianPrefs.parentTimeGrantMode.
                         parentTimeGrantMode = json.optString("parentTimeGrantMode", "clock"),
                         parentTimeGrantUsageMinutesTotal = json.optInt("parentTimeGrantUsageMinutesTotal", 0),
-                        parentTimeGrantId = json.optLong("parentTimeGrantId", 0L)
+                        parentTimeGrantId = json.optLong("parentTimeGrantId", 0L),
+                        lockStyle = json.optString("lockStyle", "screen")
                     )
                     GuardianPrefs.saveScheduleSync(
                         this,
@@ -754,6 +755,14 @@ class ParentalAccessibilityService : AccessibilityService() {
                 return
             }
 
+            // No modo "na tela inicial", teclado, barra de notificações e diálogos do sistema
+            // não contam como troca de app (senão voltar pra Home fecharia o teclado).
+            if (previousPackage != null && packageName != previousPackage && GuardianPrefs.isHomeLock(this) &&
+                isTransientHelperPackage(packageName)
+            ) {
+                return
+            }
+
             // Só registra no histórico numa troca de app DE VERDADE (evita duplicar a
             // cada evento de acessibilidade solto dentro do mesmo app — diálogos,
             // trocas de tela internas etc. também disparam TYPE_WINDOW_STATE_CHANGED).
@@ -832,11 +841,22 @@ class ParentalAccessibilityService : AccessibilityService() {
         // de bloqueio, não escapa pra trás dela. Segue o fluxo normal aqui embaixo (a
         // Home só passa incólume quando NENHUM motivo de bloqueio está ativo).
 
+        // Ligação de emergência pedida pelo botão: o discador passa por cima de qualquer bloqueio.
+        if (packageName in dialerPackages() && (GuardianPrefs.isEmergencyCallAllowed(this) || isInCall())) {
+            hideOverlay()
+            return
+        }
+
         val blockReason = currentBlockReason()
         val blockedPackagesSet = GuardianPrefs.blockedPackages(this)
         val isBlocked = blockedPackagesSet.contains(packageName) || isPackageBlockedFallback(packageName, blockedPackagesSet)
 
         Log.d("GuardianShield", "App em 1º plano: $packageName | Bloqueio: ${blockReason?.first ?: "nenhum"} | Bloqueados: $blockedPackagesSet")
+
+        if (GuardianPrefs.isHomeLock(this) && (blockReason != null || isBlocked)) {
+            lockOnHome(packageName, blockReason?.first, isBlocked)
+            return
+        }
 
         // 0. Configurações do Android (com.android.settings) continuam SEMPRE alcançáveis
         // em meio a qualquer bloqueio — geral ou individual — desde que o PIN dos pais seja
@@ -887,6 +907,46 @@ class ParentalAccessibilityService : AccessibilityService() {
             hideOverlay()
         }
     }
+
+    /**
+     * Modo "na tela inicial": nada de tela cheia. Qualquer outro app volta pra Home, que
+     * mostra os apps travados e os botões de liberar (ver LauncherHomeActivity).
+     */
+    private fun lockOnHome(target: String, reason: String?, individuallyBlocked: Boolean) {
+        if (target == packageName) {
+            // Folha aberta pelos botões da Home (PIN, padrão, pedido, quiz) continua na tela.
+            if (!LockOverlayService.manual) hideOverlay()
+            return
+        }
+        if (isTransientHelperPackage(target)) return
+        // Vídeo em janela flutuante ficaria tocando por cima da Home: aí só a tela cheia resolve.
+        if (reason != null && hasPictureInPicture()) {
+            showOverlay(reason, "Feche o vídeo para continuar.", allowPinUnlock = true)
+            return
+        }
+        val message = if (individuallyBlocked && reason == null) {
+            "${getAppNameFromPackage(target)} foi bloqueado pelos seus pais"
+        } else {
+            GuardianPrefs.currentGlobalBlockLabel(this) ?: "Celular bloqueado"
+        }
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        bringGuardianShieldToFront()
+    }
+
+    private fun hasPictureInPicture(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && try {
+            windows.any { it.isInPictureInPictureMode }
+        } catch (e: Exception) {
+            false
+        }
+
+    private fun dialerPackages(): Set<String> {
+        val default = (getSystemService(Context.TELECOM_SERVICE) as? android.telecom.TelecomManager)?.defaultDialerPackage
+        return setOfNotNull(default, "com.android.server.telecom", "com.android.incallui", "com.samsung.android.incallui")
+    }
+
+    private fun isInCall(): Boolean =
+        (getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager)?.mode == android.media.AudioManager.MODE_IN_CALL
 
     /**
      * Camada de segurança sobre o Set.contains exato (case-sensitive) acima — só cobre uma

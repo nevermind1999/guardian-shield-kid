@@ -102,6 +102,16 @@
                 android:textSize="14sp" />
         </LinearLayout>
 
+        <!-- Só no modo de bloqueio "na tela inicial": motivo e botões para liberar. -->
+        <LinearLayout
+            android:id="@+id/lockPanel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="12dp"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:visibility="gone" />
+
         <com.guardianshield.child.HomeWorkspace
             android:id="@+id/homeWorkspace"
             android:layout_width="match_parent"

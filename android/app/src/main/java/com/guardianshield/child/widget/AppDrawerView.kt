@@ -249,7 +249,7 @@ class AppDrawerView @JvmOverloads constructor(context: Context, attrs: Attribute
             }
             val app = row as AppEntry
             val always = app.packageName in GuardianPrefs.alwaysAvailablePackages(context)
-            val blocked = !always && (GuardianPrefs.isPauseAllActive(context) || app.packageName in GuardianPrefs.blockedPackages(context))
+            val blocked = !always && app.packageName != context.packageName && (GuardianPrefs.allAppsLocked(context) || app.packageName in GuardianPrefs.blockedPackages(context))
             (holder as HomeGridAdapter.AppViewHolder).bind(app, blocked, always, false, onLaunch) { entry, source ->
                 onLongPress(entry, source.itemView)
             }

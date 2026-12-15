@@ -55,8 +55,18 @@ class LockOverlayService : Service() {
         var showing = false
             private set
 
+        /** Aberta pelos botões da Home (modo "na tela inicial"): fecha em vez de voltar ao início. */
+        @Volatile
+        var manual = false
+            private set
+
+        /** Abre direto uma das opções de desbloqueio por cima da Home. */
+        fun open(context: Context, option: String) {
+            context.startService(Intent(context, LockOverlayService::class.java).setAction("OPEN").putExtra("option", option))
+        }
+
         // Tempo pra abrir a câmera do sistema, tirar a foto e voltar sem ser barrado.
-        private const val TASK_SUBMISSION_WINDOW_MS = 3 * 60 * 1000L
+        const val TASK_SUBMISSION_WINDOW_MS = 3 * 60 * 1000L
         private const val CONTENT_WIDTH_DP = 340
     }
 
@@ -88,6 +98,7 @@ class LockOverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            "OPEN" -> openOption(intent.getStringExtra("option") ?: "PIN")
             "SHOW_OVERLAY" -> show(
                 Info(
                     intent.getStringExtra("title") ?: "DISPOSITIVO BLOQUEADO",
@@ -104,7 +115,20 @@ class LockOverlayService : Service() {
 
     // --- Janela ---
 
+    private fun openOption(option: String) {
+        val label = GuardianPrefs.currentGlobalBlockLabel(this) ?: return
+        show(Info(label, "", canUnlock = true, showTasks = false, icon = "lock"))
+        if (overlay == null) return
+        manual = true
+        if (option == "QUIZ") startQuiz() else go(Page.valueOf(option))
+    }
+
     private fun show(newInfo: Info) {
+        // A tela cheia tomou o lugar de uma folha aberta pelos botões da Home.
+        if (manual) {
+            manual = false
+            page = Page.MAIN
+        }
         val old = info
         info = newInfo
         if (overlay != null) {
@@ -202,6 +226,7 @@ class LockOverlayService : Service() {
             handler.removeCallbacksAndMessages(null)
             overlay = null
             showing = false
+            manual = false
             page = Page.MAIN
             requestSending = false
             requestSent = false
@@ -217,6 +242,7 @@ class LockOverlayService : Service() {
     // --- Navegação ---
 
     private fun go(target: Page) {
+        if (manual && (target == Page.MAIN || target == Page.OPTIONS)) return hide()
         page = target
         pin = ""
         error = ""
@@ -256,7 +282,7 @@ class LockOverlayService : Service() {
     private fun heading(value: String) = add(Ui.text(this, value, 25f, bold = true, center = true))
     private fun sub(value: String, color: Int = Ui.col(Ui.MUTED)) = add(Ui.text(this, value, 14.5f, color, center = true), 9)
     private fun link(label: String, to: Page) =
-        foot.addView(Ui.button(this, label, bg = 0, stroke = 0, color = Ui.col(Ui.MUTED)) { go(to) })
+        foot.addView(Ui.button(this, if (manual && to == Page.OPTIONS) "Fechar" else label, bg = 0, stroke = 0, color = Ui.col(Ui.MUTED)) { go(to) })
 
     private fun badge(res: Int) = add(FrameLayout(this).apply {
         background = Ui.shape(context, 0x14FFFFFF, 28, 0x24FFFFFF)
@@ -354,17 +380,15 @@ class LockOverlayService : Service() {
 
     private fun call(phone: String) {
         try {
+            GuardianPrefs.allowEmergencyCall(this)
             startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            hide()
         } catch (e: Exception) {
             Toast.makeText(this, "Não foi possível abrir o discador.", Toast.LENGTH_SHORT).show()
         }
     }
 
     // --- Opções de desbloqueio ---
-
-    /** O quiz só devolve tempo: não vale em pausa, horário bloqueado ou tarefa pendente. */
-    private fun timeIsTheReason() = !GuardianPrefs.isPauseAllActive(this) && !GuardianPrefs.isScheduledBlockActive(this) &&
-        !GuardianPrefs.isTaskGateBlocking(this) && GuardianPrefs.isDailyLimitExceeded(this)
 
     private fun options() {
         heading("Desbloquear celular")
@@ -376,7 +400,7 @@ class LockOverlayService : Service() {
             add(Ui.option(this, R.drawable.gp_pattern, "Padrão do responsável", "Um adulto desenha o padrão") { go(Page.PATTERN) })
         }
         add(Ui.option(this, R.drawable.gp_time, "Solicitar tempo aos pais", "Eles recebem o pedido no celular") { go(Page.REQUEST) })
-        if (QuizPrefs.enabled(this) && timeIsTheReason() && QuizPrefs.loadQuestions(this).isNotEmpty()) {
+        if (QuizPrefs.enabled(this) && GuardianPrefs.isTimeTheOnlyBlock(this) && QuizPrefs.loadQuestions(this).isNotEmpty()) {
             val wait = QuizPrefs.cooldownRemainingSeconds(this)
             val (text, action) = when {
                 QuizPrefs.capRemaining(this) <= 0 -> "Você já ganhou o máximo de hoje" to null
@@ -560,6 +584,7 @@ class LockOverlayService : Service() {
                 if (overlay == null) return@post
                 if (ok) {
                     requestSent = true
+                    if (manual) Toast.makeText(this, "Pedido enviado aos seus pais.", Toast.LENGTH_LONG).show()
                     go(Page.MAIN)
                 } else {
                     Toast.makeText(this, "Não foi possível enviar. Verifique a internet e tente de novo.", Toast.LENGTH_LONG).show()

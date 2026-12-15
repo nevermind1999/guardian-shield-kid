@@ -1,5 +1,7 @@
 package com.guardianshield.child
 
+import com.guardianshield.child.util.Ui
+import com.guardianshield.child.services.LockOverlayService
 import android.Manifest
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
@@ -140,6 +142,8 @@ class LauncherHomeActivity : AppCompatActivity() {
         override fun run() {
             updateClock()
             updateEmergencyButton()
+            // Horário bloqueado ou liberação que venceu mudam o bloqueio sem gravar nada novo.
+            if (lockLabel() != shownLockLabel) refreshHomeGrid()
             clockHandler.postDelayed(this, 30_000)
         }
     }
@@ -150,7 +154,7 @@ class LauncherHomeActivity : AppCompatActivity() {
     private val keysIgnoredByHome = setOf(
         "appUsageHistoryQueue", "lastWorkingServerUrl", "selectedCatIndex", "lockAccentThemeIndex",
         "lowTimeWarningShownDate", "taskSubmissionAllowedUntil", "pendingPinUnlockAck", "dismissedUpdateSha",
-        "pinOverrideLeftMillis", "pinOverrideMarkElapsed", "deviceToken"
+        "pinOverrideLeftMillis", "pinOverrideMarkElapsed", "deviceToken", "emergencyCallAllowedUntil"
     )
 
     // Uma sincronização grava várias chaves de uma vez — agrupa num redesenho só.
@@ -272,6 +276,8 @@ class LauncherHomeActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // Início com o PIN/padrão/pedido abertos pelos botões da Home: fecha a folha.
+        if (LockOverlayService.manual) startService(Intent(this, LockOverlayService::class.java).setAction("HIDE_OVERLAY"))
         // Botão Início com a gaveta ou o menu abertos: volta pra tela inicial limpa.
         iconMenu.dismiss()
         drawer.close()
@@ -489,7 +495,10 @@ class LauncherHomeActivity : AppCompatActivity() {
         }
 
         val blocked = GuardianPrefs.blockedPackages(this)
-        val paused = GuardianPrefs.isPauseAllActive(this)
+        // No modo "na tela inicial", qualquer bloqueio geral trava todos os ícones.
+        val paused = GuardianPrefs.allAppsLocked(this)
+        // Com o painel de bloqueio a grade encolhe: não gravar as posições provisórias.
+        val persist = persist && lockLabel() == null
         val alwaysAvailable = GuardianPrefs.alwaysAvailablePackages(this)
         val items = GuardianPrefs.homeLayout(this)
         val liveKeys = mutableSetOf<String>()
@@ -582,7 +591,8 @@ class LauncherHomeActivity : AppCompatActivity() {
 
     private fun showAppMenu(app: AppEntry, anchor: View) {
         val always = app.packageName in GuardianPrefs.alwaysAvailablePackages(this)
-        val blocked = !always && (GuardianPrefs.isPauseAllActive(this) || app.packageName in GuardianPrefs.blockedPackages(this))
+        // "Pedir liberação" é para app bloqueado um a um; no bloqueio geral, use os botões da Home.
+        val blocked = !always && (GuardianPrefs.allAppsLocked(this) || app.packageName in GuardianPrefs.blockedPackages(this))
         iconMenu.showForApp(anchor, app, app.packageName in GuardianPrefs.pinnedHomeApps(this), blocked) {
             refreshHomeGrid()
         }
@@ -721,7 +731,7 @@ class LauncherHomeActivity : AppCompatActivity() {
         )
         recyclerView.layoutManager = GridLayoutManager(this, 4)
         recyclerView.adapter = contentsAdapter
-        contentsAdapter.updateBlockedState(GuardianPrefs.blockedPackages(this), GuardianPrefs.isPauseAllActive(this), GuardianPrefs.alwaysAvailablePackages(this))
+        contentsAdapter.updateBlockedState(GuardianPrefs.blockedPackages(this), GuardianPrefs.allAppsLocked(this), GuardianPrefs.alwaysAvailablePackages(this))
 
         view.findViewById<TextView>(R.id.folderRenameButton).setOnClickListener {
             val input = android.widget.EditText(this)
@@ -757,6 +767,68 @@ class LauncherHomeActivity : AppCompatActivity() {
             .replaceFirstChar { it.uppercase(locale) }
     }
 
+    // ============================== Bloqueio na própria Home ==============================
+
+    private var shownLockLabel: String? = null
+
+    /** Motivo do bloqueio geral quando o pai escolheu travar na tela inicial; null fora disso. */
+    private fun lockLabel(): String? =
+        if (GuardianPrefs.isPaired(this) && GuardianPrefs.isHomeLock(this)) GuardianPrefs.currentGlobalBlockLabel(this) else null
+
+    /** No lugar do relógio: o motivo e os botões para liberar o celular. */
+    private fun updateLockPanel() {
+        val panel = findViewById<LinearLayout>(R.id.lockPanel)
+        val label = lockLabel()
+        shownLockLabel = label
+        findViewById<View>(R.id.clockContainer).visibility = if (label == null) View.VISIBLE else View.GONE
+        panel.visibility = if (label == null) View.GONE else View.VISIBLE
+        panel.removeAllViews()
+        if (label == null) return
+
+        panel.background = Ui.shape(this, 0xD91C1917.toInt(), 24, 0x24FFFFFF)
+        val head = Ui.row(this)
+        head.addView(Ui.icon(this, R.drawable.gp_lock, Ui.accent(this), 24), LinearLayout.LayoutParams(24.dp, 24.dp).apply { marginEnd = 12.dp })
+        val texts = Ui.column(this)
+        texts.addView(Ui.text(this, label, 17f, bold = true))
+        texts.addView(Ui.text(this, "Os apps estão travados.", 13f, Ui.col(Ui.MUTED)))
+        head.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        panel.addView(head)
+
+        val buttons = Ui.row(this)
+        fun button(icon: Int, name: String, enabled: Boolean = true, action: () -> Unit) {
+            val item = Ui.column(this)
+            item.gravity = Gravity.CENTER_HORIZONTAL
+            item.background = Ui.ripple(this, 0x14FFFFFF, 16)
+            item.setPadding(4.dp, 10.dp, 4.dp, 10.dp)
+            item.alpha = if (enabled) 1f else 0.45f
+            item.contentDescription = name
+            item.addView(Ui.icon(this, icon, Color.WHITE, 22), LinearLayout.LayoutParams(22.dp, 22.dp))
+            item.addView(Ui.text(this, name, 12f, center = true))
+            item.setOnClickListener { action() }
+            buttons.addView(item, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = if (buttons.childCount == 0) 0 else 8.dp
+            })
+        }
+        if (GuardianPrefs.hasUnlockPinConfigured(this)) button(R.drawable.gp_key, "PIN") { LockOverlayService.open(this, "PIN") }
+        if (GuardianPrefs.hasUnlockPatternConfigured(this)) button(R.drawable.gp_pattern, "Padrão") { LockOverlayService.open(this, "PATTERN") }
+        button(R.drawable.gp_time, "Pedir tempo") { LockOverlayService.open(this, "REQUEST") }
+        if (GuardianPrefs.isTaskGateBlocking(this)) {
+            button(R.drawable.gp_camera, "Tarefas") { startActivity(Intent(this, PainelActivity::class.java)) }
+        }
+        if (QuizPrefs.enabled(this) && GuardianPrefs.isTimeTheOnlyBlock(this) && QuizPrefs.loadQuestions(this).isNotEmpty()) {
+            val wait = QuizPrefs.cooldownRemainingSeconds(this)
+            val problem = when {
+                QuizPrefs.capRemaining(this) <= 0 -> "Você já ganhou o máximo de hoje"
+                wait > 0 -> "Quiz disponível em ${(wait + 59) / 60} min"
+                else -> null
+            }
+            button(R.drawable.gp_quiz, "Quiz", problem == null) {
+                if (problem == null) LockOverlayService.open(this, "QUIZ") else Toast.makeText(this, problem, Toast.LENGTH_SHORT).show()
+            }
+        }
+        panel.addView(buttons, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = 12.dp })
+    }
+
     private fun updateEmergencyButton() {
         emergencyCallButton.visibility = if (GuardianPrefs.emergencyPhone(this) != null) View.VISIBLE else View.GONE
     }
@@ -766,6 +838,7 @@ class LauncherHomeActivity : AppCompatActivity() {
     private fun callEmergencyNumber() {
         val phone = GuardianPrefs.emergencyPhone(this) ?: return
         try {
+            GuardianPrefs.allowEmergencyCall(this)
             startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
         } catch (e: Exception) {
             Toast.makeText(this, "Não foi possível abrir o discador.", Toast.LENGTH_SHORT).show()
@@ -831,6 +904,7 @@ class LauncherHomeActivity : AppCompatActivity() {
 
     private fun refreshHomeGrid() {
         updateEmergencyButton()
+        updateLockPanel()
         drawer.refresh()
         refreshPermissionWarning()
         if (apps.isEmpty()) return // a grade entra quando applyInstalledApps rodar
@@ -883,6 +957,11 @@ class LauncherHomeActivity : AppCompatActivity() {
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", photoFile)
             pendingPhotoTaskId = taskId
             pendingPhotoUri = uri
+            // Bloqueado por tarefa pendente: abre a janela curta pra câmera não ser barrada
+            // (mesma da tela cheia, ver LockOverlayService.takePhoto). Pausa e horário não.
+            if (GuardianPrefs.isTaskGateBlocking(this) && !GuardianPrefs.isPauseAllActive(this) && !GuardianPrefs.isScheduledBlockActive(this)) {
+                GuardianPrefs.setTaskSubmissionAllowedUntil(this, System.currentTimeMillis() + LockOverlayService.TASK_SUBMISSION_WINDOW_MS)
+            }
             takeTaskPhotoLauncher.launch(uri)
         } catch (e: Exception) {
             Toast.makeText(this, "Não foi possível abrir a câmera.", Toast.LENGTH_SHORT).show()
