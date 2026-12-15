@@ -64,15 +64,51 @@ object AppUpdater {
         GuardianPrefs.of(context).edit().putString(KEY_DISMISSED_VERSION, version).apply()
     }
 
-    /** Começa o download (com a notificação de progresso do próprio Android) e devolve o id. */
-    fun startDownload(context: Context, apkUrl: String): Long {
-        val request = DownloadManager.Request(Uri.parse(apkUrl))
+    // O download fica anotado: se o app for fechado ou o Android pedir a permissão de
+    // instalação no meio do caminho, dá pra continuar de onde parou.
+    private const val KEY_DOWNLOAD_ID = "updateDownloadId"
+    private const val KEY_DOWNLOAD_VERSION = "updateDownloadVersion"
+    private const val KEY_INSTALL_PENDING = "updateInstallPending"
+
+    enum class State { NONE, DOWNLOADING, READY }
+
+    private fun manager(context: Context) = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+
+    fun downloadId(context: Context): Long = GuardianPrefs.of(context).getLong(KEY_DOWNLOAD_ID, -1L)
+
+    /** Situação do download da versão [version]. */
+    fun state(context: Context, version: String): State {
+        val id = downloadId(context)
+        if (id == -1L || GuardianPrefs.of(context).getString(KEY_DOWNLOAD_VERSION, null) != version) return State.NONE
+        val status = manager(context).query(DownloadManager.Query().setFilterById(id))?.use { c ->
+            if (c.moveToFirst()) c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) else null
+        }
+        return when (status) {
+            DownloadManager.STATUS_SUCCESSFUL -> if (downloadedApk(context) != null) State.READY else State.NONE
+            DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED -> State.DOWNLOADING
+            else -> State.NONE
+        }
+    }
+
+    fun downloadedApk(context: Context): Uri? = manager(context).getUriForDownloadedFile(downloadId(context))
+
+    var Context.installPending: Boolean
+        get() = GuardianPrefs.of(this).getBoolean(KEY_INSTALL_PENDING, false)
+        set(value) { GuardianPrefs.of(this).edit().putBoolean(KEY_INSTALL_PENDING, value).apply() }
+
+    /** Começa o download (com a notificação de progresso do próprio Android). */
+    fun startDownload(context: Context, update: Update) {
+        val dm = manager(context)
+        if (downloadId(context) != -1L) dm.remove(downloadId(context))
+        val request = DownloadManager.Request(Uri.parse(update.apkUrl))
             .setTitle("GuardianShield")
             .setDescription("Baixando atualização…")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "GuardianShield-Filho-atualizacao.apk")
             .setMimeType("application/vnd.android.package-archive")
-        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        return dm.enqueue(request)
+        GuardianPrefs.of(context).edit()
+            .putLong(KEY_DOWNLOAD_ID, dm.enqueue(request))
+            .putString(KEY_DOWNLOAD_VERSION, update.version)
+            .apply()
     }
 }

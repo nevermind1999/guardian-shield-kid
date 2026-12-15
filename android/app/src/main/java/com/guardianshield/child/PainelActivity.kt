@@ -41,6 +41,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.guardianshield.child.util.AppRepository
 import com.guardianshield.child.util.AppUpdater
+import com.guardianshield.child.util.AppUpdater.installPending
 import com.guardianshield.child.util.GuardianPrefs
 import com.guardianshield.child.util.QuizPrefs
 import com.guardianshield.child.util.Ui
@@ -93,7 +94,7 @@ class PainelActivity : AppCompatActivity() {
 
     private val rede = Executors.newSingleThreadExecutor()
     private val ui = Handler(Looper.getMainLooper())
-    private var downloadId = -1L
+    private var atualizacao: AppUpdater.Update? = null
     private var pareando = false
 
     private val permissaoLocalizacao = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { atualizarTudo() }
@@ -118,7 +119,14 @@ class PainelActivity : AppCompatActivity() {
     private val downloadConcluido = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val id = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
-            if (id != -1L && id == downloadId) instalarAtualizacao()
+            if (id == -1L || id != AppUpdater.downloadId(this@PainelActivity)) return
+            val versao = atualizacao?.version
+            if (AppUpdater.downloadedApk(this@PainelActivity) == null) {
+                Toast.makeText(this@PainelActivity, "O download falhou. Toque em Atualizar de novo.", Toast.LENGTH_LONG).show()
+            } else {
+                instalarAtualizacao()
+            }
+            if (versao != null) atualizarBotaoAtualizacao()
         }
     }
 
@@ -177,6 +185,9 @@ class PainelActivity : AppCompatActivity() {
 
         rodape.text = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL} · versão ${BuildConfig.VERSION_NAME} (${BuildConfig.GIT_SHA})"
 
+        ContextCompat.registerReceiver(
+            this, downloadConcluido, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_EXPORTED
+        )
         verificarAtualizacao()
         if (intent.getBooleanExtra(EXTRA_ABRIR_PEDIDO_TEMPO, false)) {
             intent.removeExtra(EXTRA_ABRIR_PEDIDO_TEMPO)
@@ -196,6 +207,9 @@ class PainelActivity : AppCompatActivity() {
         // precisa refletir na hora o que acabou de ser ligado.
         atualizarTudo()
         ui.post(relogio)
+        // Voltou da tela "instalar apps desconhecidos" com a permissão ligada: instala.
+        if (installPending && podeInstalar()) instalarAtualizacao()
+        atualizarBotaoAtualizacao()
     }
 
     override fun onPause() {
@@ -207,7 +221,7 @@ class PainelActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (downloadId != -1L) try { unregisterReceiver(downloadConcluido) } catch (e: Exception) { }
+        unregisterReceiver(downloadConcluido)
         rede.shutdown()
     }
 
@@ -656,28 +670,47 @@ class PainelActivity : AppCompatActivity() {
                     bannerAtualizacao.visibility = View.GONE
                 }
                 findViewById<View>(R.id.painelAtualizarBotao).setOnClickListener {
-                    if (downloadId == -1L) {
-                        ContextCompat.registerReceiver(
-                            this, downloadConcluido, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_EXPORTED
-                        )
+                    when (AppUpdater.state(this, update.version)) {
+                        AppUpdater.State.READY -> instalarAtualizacao()
+                        AppUpdater.State.DOWNLOADING -> Toast.makeText(this, "Ainda baixando a atualização…", Toast.LENGTH_SHORT).show()
+                        AppUpdater.State.NONE -> {
+                            AppUpdater.startDownload(this, update)
+                            Toast.makeText(this, "Baixando a atualização…", Toast.LENGTH_SHORT).show()
+                        }
                     }
-                    downloadId = AppUpdater.startDownload(this, update.apkUrl)
-                    AppUpdater.dismiss(this, update.version)
-                    bannerAtualizacao.visibility = View.GONE
-                    Toast.makeText(this, "Baixando a atualização…", Toast.LENGTH_SHORT).show()
+                    atualizarBotaoAtualizacao()
                 }
+                atualizacao = update
+                atualizarBotaoAtualizacao()
             }
         }
     }
 
+    private fun atualizarBotaoAtualizacao() {
+        val versao = atualizacao?.version ?: return
+        findViewById<Button>(R.id.painelAtualizarBotao).text = when (AppUpdater.state(this, versao)) {
+            AppUpdater.State.READY -> "Instalar"
+            AppUpdater.State.DOWNLOADING -> "Baixando…"
+            AppUpdater.State.NONE -> "Atualizar"
+        }
+    }
+
+    private fun podeInstalar() = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()
+
     private fun instalarAtualizacao() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
-            // Concedido uma vez só; a notificação do download continua lá pra tocar depois.
+        installPending = false
+        // Com o celular travado, o Android de instalação/configurações seria barrado.
+        if (GuardianPrefs.currentGlobalBlockLabel(this) != null) {
+            Toast.makeText(this, "Instale quando o celular estiver liberado.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!podeInstalar()) {
+            installPending = true
+            Toast.makeText(this, "Ative “Permitir desta fonte” e volte.", Toast.LENGTH_LONG).show()
             abrir(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
         }
-        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val uri = dm.getUriForDownloadedFile(downloadId) ?: return
+        val uri = AppUpdater.downloadedApk(this) ?: return
         abrir(
             Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, "application/vnd.android.package-archive")
