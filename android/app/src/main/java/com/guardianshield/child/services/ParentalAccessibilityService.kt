@@ -76,6 +76,23 @@ class ParentalAccessibilityService : AccessibilityService() {
 
     private var lastBackdropCaptureAt = 0L
 
+    /** "Tocar para encontrar", pedido pelo app do pai. */
+    private val findAlert by lazy {
+        // Thread própria: a fila de rede pode estar presa numa consulta lenta.
+        FindAlert(this) { id, status ->
+            Thread { postJson("/api/device/ring-status", JSONObject().put("id", id).put("status", status).toString()) }.start()
+        }
+    }
+
+    // Com a tela apagada o processador dorme entre uma consulta e outra. Esta trava curta cobre
+    // só o tempo de tratar a resposta e abrir a consulta seguinte; durante a espera ele dorme, e
+    // a resposta do servidor o acorda. Sem isso a corrente de consultas podia parar no meio, e o
+    // pedido do pai para tocar só chegava quando alguém ligasse a tela.
+    private val syncWakeLock by lazy {
+        (getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GuardianShield:regras").apply { setReferenceCounted(false) }
+    }
+
     private val tickHandler = Handler(Looper.getMainLooper())
     private var tickRunnable: Runnable? = null
 
@@ -341,20 +358,27 @@ class ParentalAccessibilityService : AccessibilityService() {
         val query = ruleSyncVersion?.takeIf { waitSeconds > 0 }?.let { "?wait=$waitSeconds&v=$it" }.orEmpty()
         for (baseUrl in candidates) {
             try {
+                syncWakeLock.acquire(10_000L)
                 val connection = URL("$baseUrl/api/tasks/sync$query").openConnection() as HttpURLConnection
                 connection.connectTimeout = 5_000
                 connection.readTimeout = (waitSeconds + 10) * 1_000
                 connection.requestMethod = "GET"
                 GuardianPrefs.deviceToken(this)?.let { connection.setRequestProperty("X-Device-Token", it) }
-                if (connection.responseCode == 401) {
+                connection.connect()
+                syncWakeLock.acquire(500L) // só o bastante para o pedido sair
+                val code = connection.responseCode
+                syncWakeLock.acquire(10_000L)
+                if (code == 401) {
                     val errorBody = connection.errorStream?.bufferedReader()?.use { it.readText() }
                     connection.disconnect()
                     if (GuardianPrefs.isUnpairedResponse(401, errorBody)) handleUnpaired()
                     return null
                 }
-                if (connection.responseCode == 200) {
+                if (code == 200) {
                     val body = connection.inputStream.bufferedReader().use { it.readText() }
                     val json = JSONObject(body)
+                    val ring = json.optJSONObject("ring")
+                    tickHandler.post { findAlert.sync(ring) }
                     ruleSyncVersion = json.optString("syncVersion").takeIf { it.isNotEmpty() }
                     val blockedPackagesArray = json.optJSONArray("blockedPackages") ?: JSONArray()
                     val blockedPackages = (0 until blockedPackagesArray.length())
@@ -446,6 +470,7 @@ class ParentalAccessibilityService : AccessibilityService() {
         GuardianPrefs.forgetPairing(this)
         ruleSyncVersion = null
         tickHandler.post {
+            findAlert.stop()
             reevaluateBlockState()
             Toast.makeText(this, "Este celular foi desconectado da conta dos pais.", Toast.LENGTH_LONG).show()
         }
@@ -720,6 +745,7 @@ class ParentalAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         if (instance === this) instance = null
+        findAlert.stop()
         tickRunnable?.let { tickHandler.removeCallbacks(it) }
         ruleSyncRunning = false
         if (screenStateReceiverRegistered) {

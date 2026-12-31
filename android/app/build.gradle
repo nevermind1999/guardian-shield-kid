@@ -25,8 +25,8 @@ android {
         applicationId "com.guardianshield.child"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 8
-        versionName "3.3"
+        versionCode 9
+        versionName "3.4"
         buildConfigField "String", "GIT_SHA", "\"${gitSha}\""
     }
     buildFeatures {

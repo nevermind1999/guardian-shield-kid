@@ -13,6 +13,9 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- "Tocar para encontrar" (services/FindAlert.kt): vibrar e acordar a tela. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Notificação do PermissionWatchdog quando Acessibilidade/sobreposição caem sozinhas
          (ver util/PermissionWatchdog.kt) — runtime request feito em LauncherHomeActivity,
          não crasha se negada, só faz notify() não aparecer (o banner da Home continua). -->
