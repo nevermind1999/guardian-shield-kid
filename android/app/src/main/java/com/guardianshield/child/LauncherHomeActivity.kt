@@ -59,6 +59,8 @@ import com.guardianshield.child.util.AppRepository
 import com.guardianshield.child.services.ParentalAccessibilityService
 import com.guardianshield.child.util.GuardianPrefs
 import com.guardianshield.child.util.QuizPrefs
+import com.guardianshield.child.widget.MascotView
+import com.guardianshield.child.widget.blockClip
 import com.guardianshield.child.widget.AppDrawerView
 import com.guardianshield.child.widget.AppMenu
 import com.guardianshield.child.util.PermissionWatchdog
@@ -775,6 +777,8 @@ class LauncherHomeActivity : AppCompatActivity() {
     private fun lockLabel(): String? =
         if (GuardianPrefs.isPaired(this) && GuardianPrefs.isHomeLock(this)) GuardianPrefs.currentGlobalBlockLabel(this) else null
 
+    private var lockMascot: MascotView? = null
+
     /** No lugar do relógio: o motivo e os botões para liberar o celular. */
     private fun updateLockPanel() {
         val panel = findViewById<LinearLayout>(R.id.lockPanel)
@@ -787,7 +791,16 @@ class LauncherHomeActivity : AppCompatActivity() {
 
         panel.background = Ui.shape(this, 0xD91C1917.toInt(), 24, 0x24FFFFFF)
         val head = Ui.row(this)
-        head.addView(Ui.icon(this, R.drawable.gp_lock, Ui.accent(this), 24), LinearLayout.LayoutParams(24.dp, 24.dp).apply { marginEnd = 12.dp })
+        val clip = blockClip(this)
+        if (clip == null) {
+            head.addView(Ui.icon(this, R.drawable.gp_lock, Ui.accent(this), 24), LinearLayout.LayoutParams(24.dp, 24.dp).apply { marginEnd = 12.dp })
+        } else {
+            // O mesmo de antes: o cartão se redesenha a cada sincronização e a animação não pode recomeçar.
+            val mascot = lockMascot ?: MascotView(this).also { lockMascot = it }
+            (mascot.parent as? ViewGroup)?.removeView(mascot)
+            mascot.show(clip)
+            head.addView(mascot, LinearLayout.LayoutParams(88.dp, 88.dp).apply { marginEnd = 8.dp })
+        }
         val texts = Ui.column(this)
         texts.addView(Ui.text(this, label, 17f, bold = true))
         texts.addView(Ui.text(this, "Os apps estão travados.", 13f, Ui.col(Ui.MUTED)))

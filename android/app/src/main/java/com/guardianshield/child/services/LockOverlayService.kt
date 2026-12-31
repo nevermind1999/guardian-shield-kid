@@ -37,7 +37,9 @@ import com.guardianshield.child.util.NetworkHelper
 import com.guardianshield.child.util.QuizPrefs
 import com.guardianshield.child.util.Ui
 import com.guardianshield.child.util.Ui.margins
+import com.guardianshield.child.widget.MascotView
 import com.guardianshield.child.widget.PatternView
+import com.guardianshield.child.widget.blockClip
 import org.json.JSONObject
 import java.security.MessageDigest
 
@@ -225,6 +227,7 @@ class LockOverlayService : Service() {
         } finally {
             handler.removeCallbacksAndMessages(null)
             overlay = null
+            mascotView = null
             showing = false
             manual = false
             page = Page.MAIN
@@ -290,10 +293,26 @@ class LockOverlayService : Service() {
         addView(Ui.icon(context, res, Ui.accent(context)), FrameLayout.LayoutParams(Ui.dp(context, 40), Ui.dp(context, 40), Gravity.CENTER))
     }, 0)
 
+    // Reaproveitado: a tela se redesenha a cada sincronização e a animação não pode recomeçar.
+    private var mascotView: MascotView? = null
+
+    private fun mascot(clip: MascotView.Clip, size: Int) {
+        val view = mascotView ?: MascotView(this).also { mascotView = it }
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
+        view.show(clip)
+        view.layoutParams = Ui.lp(Ui.dp(this, size), Ui.dp(this, size))
+        add(view, 0)
+    }
+
     // --- Tela principal ---
 
     private fun main(data: Info) {
-        badge(if (data.icon == "tasks") R.drawable.gp_camera else R.drawable.gp_lock)
+        val clip = when (data.icon) {
+            "blocked" -> MascotView.Clip.PAUSA
+            "settings" -> MascotView.Clip.PROTEGENDO
+            else -> blockClip(this)
+        }
+        if (clip == null) badge(R.drawable.gp_camera) else mascot(clip, 170)
         val title = data.title.dropWhile { !it.isLetterOrDigit() }
         val kind = if (data.icon == "blocked") "Aplicativo bloqueado" else "Dispositivo bloqueado"
         // Sem repetir em cima o que o título já diz.
@@ -606,6 +625,7 @@ class LockOverlayService : Service() {
     private fun quizPage() {
         val q = question ?: return
         val worth = QuizPrefs.worth(this, q)
+        mascot(MascotView.Clip.PENSANDO, 120)
         sub("${q.subject}, vale $worth min de uso", blend(Ui.accent(this), Color.WHITE, 0.55f))
         heading(q.text)
         var answered = false
@@ -620,6 +640,7 @@ class LockOverlayService : Service() {
                     freedText = "Você ganhou $got min de uso."
                     go(Page.FREED)
                 } else {
+                    mascotView?.show(MascotView.Clip.OPS)
                     buttons.forEach { (index, view) ->
                         if (index == q.answer) view.background = Ui.shape(this, Ui.col("#047857"), 18)
                         if (index == original) view.background = Ui.shape(this, Ui.col("#9F1239"), 18)
@@ -636,7 +657,7 @@ class LockOverlayService : Service() {
     }
 
     private fun freedPage() {
-        badge(R.drawable.gp_ok)
+        mascot(MascotView.Clip.GANHOU, 170)
         add(Ui.text(this, "Celular liberado", 25f, bold = true, center = true), 16)
         sub("$freedText\nConta só enquanto a tela estiver ligada.")
         foot.addView(Ui.button(this, "Voltar a usar", bg = Ui.accent(this), stroke = 0) { hide() })

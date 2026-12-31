@@ -23,6 +23,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import com.guardianshield.child.R
 import com.guardianshield.child.util.Ui
+import com.guardianshield.child.widget.MascotView
 import com.guardianshield.child.util.Ui.margins
 import org.json.JSONObject
 
@@ -164,14 +165,8 @@ class FindAlert(private val service: AccessibilityService, private val report: (
             gravity = Gravity.CENTER
             setPadding(Ui.dp(c, 28), Ui.dp(c, 48), Ui.dp(c, 28), Ui.dp(c, 48))
         }
-        val badge = FrameLayout(c).apply {
-            background = Ui.shape(c, 0x33FFFFFF, 99)
-            addView(Ui.icon(c, R.drawable.gp_bell, 0xFFFFFFFF.toInt(), 60),
-                FrameLayout.LayoutParams(Ui.dp(c, 60), Ui.dp(c, 60), Gravity.CENTER))
-            layoutParams = Ui.lp(Ui.dp(c, 120), Ui.dp(c, 120))
-        }
-        column.addView(badge)
-        column.addView(Ui.text(c, "Estão procurando este celular", 26f, bold = true, center = true).margins(c, top = 26))
+        column.addView(MascotView(c, MascotView.Clip.TOCANDO).apply { layoutParams = Ui.lp(Ui.dp(c, 200), Ui.dp(c, 200)) })
+        column.addView(Ui.text(c, "Estão procurando este celular", 26f, bold = true, center = true).margins(c, top = 14))
         if (message.isNotBlank()) {
             column.addView(Ui.text(c, message, 20f, bold = true, center = true).apply {
                 background = Ui.shape(c, 0x2EFFFFFF, 18)

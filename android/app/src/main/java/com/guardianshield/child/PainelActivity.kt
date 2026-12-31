@@ -44,6 +44,8 @@ import com.guardianshield.child.util.AppUpdater
 import com.guardianshield.child.util.AppUpdater.installPending
 import com.guardianshield.child.util.GuardianPrefs
 import com.guardianshield.child.util.QuizPrefs
+import com.guardianshield.child.widget.MascotView
+import com.guardianshield.child.widget.blockClip
 import com.guardianshield.child.util.Ui
 import com.guardianshield.child.util.Ui.margins
 import com.guardianshield.child.util.NetworkHelper
@@ -244,20 +246,32 @@ class PainelActivity : AppCompatActivity() {
     }
 
     private fun atualizarTempo() {
-        if (!GuardianPrefs.isPaired(this)) return
+        if (!GuardianPrefs.isPaired(this)) {
+            findViewById<MascotView>(R.id.painelPareamentoMascote).show(if (erroPareamento.visibility == View.VISIBLE) MascotView.Clip.OPS else MascotView.Clip.OLA)
+            return
+        }
         val limite = GuardianPrefs.effectiveDailyLimitMinutes(this)
         val usado = GuardianPrefs.usedMinutesToday(this)
         val bloqueio = GuardianPrefs.currentGlobalBlockLabel(this)
         val liberacao = GuardianPrefs.parentTimeGrantRemainingMinutes(this)
         val restante = (limite - usado).coerceAtLeast(0)
+        val liberado = liberacao > 0 && GuardianPrefs.isParentTimeGrantActive(this)
 
-        if (liberacao > 0 && GuardianPrefs.isParentTimeGrantActive(this)) {
+        if (liberado) {
             tempoRotulo.text = "LIBERADO PELOS SEUS PAIS"
             tempoValor.text = formatarMinutos(liberacao)
         } else {
             tempoRotulo.text = "TEMPO RESTANTE HOJE"
             tempoValor.text = formatarMinutos(restante)
         }
+
+        findViewById<MascotView>(R.id.painelTempoMascote).show(
+            when {
+                bloqueio != null -> blockClip(this) ?: MascotView.Clip.PENSANDO
+                liberado -> MascotView.Clip.GANHOU
+                else -> MascotView.Clip.PARADO
+            }
+        )
 
         val proporcaoUsada = if (limite > 0) (usado.toFloat() / limite).coerceIn(0f, 1f) else 1f
         tempoBarra.progress = ((1f - proporcaoUsada) * tempoBarra.max).toInt()
@@ -517,6 +531,7 @@ class PainelActivity : AppCompatActivity() {
         botaoParear.isEnabled = false
         botaoParear.text = "Conectando…"
         erroPareamento.visibility = View.GONE
+        findViewById<MascotView>(R.id.painelPareamentoMascote).show(MascotView.Clip.OLA)
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(campoCodigo.windowToken, 0)
 
         // Mesmo identificador que a versão React usava (Capacitor Device.getId = ANDROID_ID):
@@ -553,6 +568,7 @@ class PainelActivity : AppCompatActivity() {
                     botaoParear.alpha = if (botaoParear.isEnabled) 1f else 0.45f
                     erroPareamento.text = mensagem
                     erroPareamento.visibility = View.VISIBLE
+                    findViewById<MascotView>(R.id.painelPareamentoMascote).show(MascotView.Clip.OPS)
                     campoCodigo.selectAll()
                 }
             }

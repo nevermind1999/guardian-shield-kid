@@ -19,6 +19,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.guardianshield.child.util.GuardianPrefs
 import com.guardianshield.child.util.QuizPrefs
+import com.guardianshield.child.widget.MascotView
 import java.security.MessageDigest
 
 /**
@@ -62,11 +63,21 @@ class QuizActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    // Um só para todas as telas: o menu se redesenha a cada segundo na contagem da pausa.
+    private val mascot by lazy { MascotView(this) }
+
+    private fun addMascot(clip: MascotView.Clip, size: Int) {
+        (mascot.parent as? ViewGroup)?.removeView(mascot)
+        mascot.show(clip)
+        root.addView(mascot, LinearLayout.LayoutParams(dp(size), dp(size)))
+    }
+
     // --- Menu ---
 
     private fun showMenu() {
         round = emptyList()
         root.removeAllViews()
+        addMascot(MascotView.Clip.ESTUDANDO, 140)
         root.addView(title("Quiz do tempo"))
         root.addView(text("Acerte e ganhe tempo de uso.", 15f, "#A8A29E").apply { setPadding(0, 0, 0, dp(18)) })
 
@@ -143,6 +154,7 @@ class QuizActivity : AppCompatActivity() {
         val q = round[index]
         QuizPrefs.rememberAsked(this, q.id)
         root.removeAllViews()
+        addMascot(MascotView.Clip.PENSANDO, 130)
         root.addView(text(
             if (round.size > 1) "Pergunta ${index + 1} de ${round.size}. ${q.subject}" else "${q.subject}, vale ${QuizPrefs.worth(this, q)} min",
             13f, "#A8A29E"
@@ -166,6 +178,7 @@ class QuizActivity : AppCompatActivity() {
                 if (answered) return@setOnClickListener
                 answered = true
                 if (isRight) correct++
+                mascot.show(if (isRight) MascotView.Clip.COMEMORANDO else MascotView.Clip.OPS)
                 buttons.forEach { (other, right) ->
                     if (right) tint(other, "#10B981") else if (other === b) tint(other, "#F43F5E")
                     other.isEnabled = false
@@ -186,13 +199,20 @@ class QuizActivity : AppCompatActivity() {
         if (isChallenge) {
             val ok = correct >= QuizPrefs.challengeMinCorrect(this)
             minutes = if (ok) QuizPrefs.grant(this, QuizPrefs.challengeMinutes(this)) else 0
-            headline = if (ok) "🎉 Desafio completo!" else "Quase lá!"
+            headline = if (ok) "Desafio completo!" else "Quase lá!"
         } else {
             val ok = correct == 1
             minutes = if (ok) QuizPrefs.grant(this, QuizPrefs.worth(this, round[0])) else 0
-            headline = if (ok) "🎉 Resposta certa!" else "Não foi dessa vez."
+            headline = if (ok) "Resposta certa!" else "Não foi dessa vez."
         }
         root.removeAllViews()
+        addMascot(
+            when {
+                minutes > 0 && !isChallenge -> MascotView.Clip.GANHOU
+                minutes > 0 || !isChallenge && correct == 1 -> MascotView.Clip.COMEMORANDO
+                else -> MascotView.Clip.OPS
+            }, 170
+        )
         root.addView(title(headline))
         root.addView(text("Você acertou $correct de ${round.size}.", 16f, "#FAFAF9").apply { setPadding(0, 0, 0, dp(12)) })
         root.addView(text(

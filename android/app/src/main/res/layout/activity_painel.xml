@@ -142,13 +142,10 @@
             android:padding="22dp"
             android:visibility="gone">
 
-            <TextView
-                android:layout_width="64dp"
-                android:layout_height="64dp"
-                android:background="@drawable/bg_button_primary"
-                android:gravity="center"
-                android:text="🔗"
-                android:textSize="30sp" />
+            <com.guardianshield.child.widget.MascotView
+                android:id="@+id/painelPareamentoMascote"
+                android:layout_width="160dp"
+                android:layout_height="160dp" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -237,6 +234,18 @@
             android:orientation="vertical"
             android:padding="22dp">
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
             <TextView
                 android:id="@+id/painelTempoRotulo"
                 android:layout_width="wrap_content"
@@ -253,8 +262,17 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:textColor="@color/painelTexto"
-                android:textSize="44sp"
+                android:textSize="40sp"
                 android:textStyle="bold" />
+
+            </LinearLayout>
+
+            <com.guardianshield.child.widget.MascotView
+                android:id="@+id/painelTempoMascote"
+                android:layout_width="104dp"
+                android:layout_height="104dp" />
+
+            </LinearLayout>
 
             <ProgressBar
                 android:id="@+id/painelTempoBarra"
