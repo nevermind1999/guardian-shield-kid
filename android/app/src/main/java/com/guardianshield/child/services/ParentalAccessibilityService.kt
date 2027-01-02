@@ -19,6 +19,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
@@ -65,6 +66,10 @@ class ParentalAccessibilityService : AccessibilityService() {
         /** Espera entre tentativas quando a consulta falha (sem internet etc), crescente. */
         private const val RULE_SYNC_RETRY_MIN_MS = 5_000L
         private const val RULE_SYNC_RETRY_MAX_MS = 60_000L
+
+        private const val LOCATION_TIMEOUT_MS = 30_000L
+        private const val GOOD_ACCURACY_METERS = 60f
+        private const val FAIR_ACCURACY_METERS = 150f
 
         private const val LOW_TIME_WARNING_MINUTES = 5
         private const val LOW_TIME_CHANNEL_ID = "guardian_time_low"
@@ -436,6 +441,7 @@ class ParentalAccessibilityService : AccessibilityService() {
                     QuizPrefs.applyRemote(this, json.optJSONObject("quiz"))
                     WebFilter.saveRemote(this, json.optJSONObject("contentFilter"))
                     reportWebFilter()
+                    watchPlaces = json.optBoolean("watchPlaces", false)
                     notifyRuleChangesIfAny(wasPauseAllActive, previousDailyLimit, previousBlockedPackages, newIsPauseAllActive, newDailyLimit, blockedPackages)
                     // "Zerar tempo usado hoje" (botão do app do pai) — zera o contador
                     // LOCAL de verdade (é ele quem decide o bloqueio por tempo esgotado,
@@ -560,6 +566,7 @@ class ParentalAccessibilityService : AccessibilityService() {
             .put("usedMinutesToday", GuardianPrefs.usedMinutesToday(this))
             .put("quizBonusMinutes", QuizPrefs.bonusToday(this))
             .put("webFilterStatus", WebFilter.status(this))
+            .put("locationStatus", locationStatus())
             // Progresso da liberação "tempo de uso" em andamento — só pro app do pai mostrar
             // "usou Ymin de Xmin liberados" (ver TimeRequestsFragment); o bloqueio em si já
             // é decidido 100% local (GuardianPrefs.isParentTimeGrantActive), não depende
@@ -647,64 +654,109 @@ class ParentalAccessibilityService : AccessibilityService() {
         checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    // Os pais marcaram lugares no mapa: a posição precisa ser atual para o aviso de saída valer.
+    @Volatile private var watchPlaces = false
+    private var lastFreshWifi: String? = null
+
     /**
-     * Busca a posição atual e reporta pro backend — a cada tick normal usa a última
-     * posição em cache (barato, não acorda o GPS); quando `forceFresh` (pedido de
-     * "Forçar Atualização" do pai) ou não há nada em cache ainda, busca uma leitura
-     * ativa de verdade via requestSingleUpdate.
+     * Manda a posição pros pais. A que o sistema já tem guardada é de graça, mas pode ser de horas
+     * atrás; quando está velha, mede de novo. Parado no mesmo Wi-Fi a criança não saiu do lugar,
+     * então aí a medida vale por mais tempo e a bateria agradece.
      */
     private fun fetchLocationAndReport(forceFresh: Boolean) {
         if (!hasLocationPermission()) return
         val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
-
-        if (!forceFresh) {
-            val cached = bestLastKnownLocation(lm)
-            if (cached != null) {
-                postLocation(cached)
-                return
-            }
+        val cached = bestLastKnownLocation(lm)
+        val sameWifi = lastFreshWifi != null && currentBssid() == lastFreshWifi
+        val limit = if (!watchPlaces) 10 * 60_000L else if (sameWifi) 5 * 60_000L else 90_000L
+        if (!forceFresh && cached != null && ageOf(cached) < limit) {
+            postLocation(cached)
+            return
         }
-        requestFreshLocationOnce(lm)
+        tickHandler.post { measureLocation(lm, cached) }
+    }
+
+    private fun ageOf(location: Location): Long {
+        val age = (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000L
+        // Há GPS que preenche esse campo errado (medida "do futuro"): aí vale a hora comum.
+        return if (age >= -5_000L) age.coerceAtLeast(0L) else (System.currentTimeMillis() - location.time).coerceAtLeast(0L)
+    }
+
+    private fun currentBssid(): String? = try {
+        (applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.connectionInfo?.bssid
+            ?.takeIf { it != "02:00:00:00:00:00" && it != "00:00:00:00:00:00" }
+    } catch (e: Exception) {
+        null
     }
 
     private fun bestLastKnownLocation(lm: LocationManager): Location? {
-        return listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
-            .mapNotNull { provider ->
-                try {
-                    if (lm.isProviderEnabled(provider)) lm.getLastKnownLocation(provider) else null
-                } catch (e: SecurityException) {
-                    null
-                }
-            }
-            .maxByOrNull { it.time }
+        return locationProviders(lm)
+            .mapNotNull { provider -> try { lm.getLastKnownLocation(provider) } catch (e: SecurityException) { null } }
+            // Duas medidas quase da mesma hora: fica a mais precisa.
+            .minByOrNull { ageOf(it) + (it.accuracy * 200).toLong() }
     }
 
-    /** Pede uma leitura de GPS/rede ativa (não só cache) — usa o looper principal pra receber o callback. */
-    private fun requestFreshLocationOnce(lm: LocationManager) {
-        val provider = when {
-            lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
-            lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
-            else -> return
+    private fun locationProviders(lm: LocationManager): List<String> =
+        listOfNotNull(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) LocationManager.FUSED_PROVIDER else null,
+            LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER
+        ).filter { try { lm.isProviderEnabled(it) } catch (e: Exception) { false } }
+
+    // Só mexido na thread principal.
+    private var measuring = false
+
+    /**
+     * Mede a posição agora. A da rede chega em segundos; se ela for imprecisa (na rua, sem Wi-Fi
+     * por perto, erra centenas de metros), espera o GPS. Fica com a melhor das duas.
+     */
+    private fun measureLocation(lm: LocationManager, cached: Location?) {
+        if (measuring) return
+        val providers = locationProviders(lm)
+        if (providers.isEmpty()) return
+        measuring = true
+        val wifi = currentBssid()
+        var best: Location? = null
+        // Com a tela apagada o processador dormiria antes de a resposta chegar.
+        locationWakeLock.acquire(LOCATION_TIMEOUT_MS + 2_000L)
+        lateinit var listener: LocationListener
+        val finish = object : Runnable {
+            override fun run() {
+                if (!measuring) return
+                measuring = false
+                tickHandler.removeCallbacks(this)
+                try { lm.removeUpdates(listener) } catch (e: SecurityException) { }
+                val found = best
+                if (found != null) lastFreshWifi = wifi
+                val result = found ?: cached
+                networkExecutor.execute {
+                    if (result != null) postLocation(result)
+                    if (locationWakeLock.isHeld) locationWakeLock.release()
+                }
+            }
         }
-        val listener = object : LocationListener {
+        listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
-                lm.removeUpdates(this)
-                // O callback chega no looper principal (passado abaixo) — a chamada de
-                // rede em postLocation precisa sair da main thread.
-                networkExecutor.execute { postLocation(location) }
+                val current = best
+                if (current == null || location.accuracy < current.accuracy) best = location
+                if (location.accuracy <= GOOD_ACCURACY_METERS) finish.run()
             }
             @Deprecated("Deprecated in Java") override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
             override fun onProviderEnabled(provider: String) {}
             override fun onProviderDisabled(provider: String) {}
         }
         try {
-            lm.requestSingleUpdate(provider, listener, Looper.getMainLooper())
-            // Timeout de segurança: se não vier fix em 10s, desiste (tenta de novo no
-            // próximo tick de 60s) em vez de deixar o listener pendurado pra sempre.
-            tickHandler.postDelayed({ lm.removeUpdates(listener) }, 10_000L)
+            providers.forEach { lm.requestLocationUpdates(it, 0L, 0f, listener, Looper.getMainLooper()) }
         } catch (e: SecurityException) {
-            // Permissão negada em runtime apesar do manifesto — ignora.
+            // Permissão retirada no meio: termina com o que tiver.
         }
+        // Dentro de prédio o GPS não melhora nunca: uma medida razoável já serve e poupa bateria.
+        tickHandler.postDelayed({ if ((best?.accuracy ?: Float.MAX_VALUE) <= FAIR_ACCURACY_METERS) finish.run() }, LOCATION_TIMEOUT_MS / 3)
+        tickHandler.postDelayed(finish, LOCATION_TIMEOUT_MS)
+    }
+
+    private val locationWakeLock by lazy {
+        (getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GuardianShield:posicao").apply { setReferenceCounted(false) }
     }
 
     private fun postLocation(location: Location) {
@@ -712,8 +764,23 @@ class ParentalAccessibilityService : AccessibilityService() {
             .put("latitude", location.latitude)
             .put("longitude", location.longitude)
             .put("accuracy", location.accuracy.toDouble())
+            // Quando foi medida: a hora do aparelho identifica a medida, a idade diz se é atual.
+            .put("fixTime", location.time)
+            .put("ageMs", ageOf(location))
             .toString()
         postJson("/api/device/location-sync", body)
+    }
+
+    /** Por que a posição pode não estar chegando (os mesmos nomes de LOCATION_STATUSES no servidor). */
+    private fun locationStatus(): String {
+        val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        return when {
+            !hasLocationPermission() -> "needs_permission"
+            lm == null || locationProviders(lm).isEmpty() -> "off"
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED -> "foreground_only"
+            else -> "ok"
+        }
     }
 
     /**
