@@ -26,7 +26,8 @@ import android.util.Log
 import android.widget.Toast
 import com.guardianshield.child.R
 import com.guardianshield.child.LauncherHomeActivity
-import com.guardianshield.child.util.AppRepository
+import com.guardianshield.child.util.AppIcons
+import com.guardianshield.child.util.WebFilter
 import com.guardianshield.child.util.GuardianPrefs
 import com.guardianshield.child.util.PermissionWatchdog
 import com.guardianshield.child.util.QuizPrefs
@@ -157,6 +158,9 @@ class ParentalAccessibilityService : AccessibilityService() {
         instance = this
         startUsageTicker()
         startRuleSyncLoop()
+        WebFilter.apply(this)
+        contentResolver.unregisterContentObserver(privateDnsObserver)
+        contentResolver.registerContentObserver(WebFilter.privateDnsUri, false, privateDnsObserver)
         if (!screenStateReceiverRegistered) {
             registerReceiver(screenStateReceiver, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) })
             GuardianPrefs.settlePinOverride(this, (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true)
@@ -239,6 +243,9 @@ class ParentalAccessibilityService : AccessibilityService() {
         // em 1º plano muda — cobre tempo esgotar, tarefa pendente, bloqueio/desbloqueio
         // de um app específico ou da Pausa Geral enquanto a criança fica parada no mesmo app.
         reevaluateBlockState()
+        // Religa o filtro de sites se o Android o derrubou, e avisa os pais se ele parou.
+        WebFilter.apply(this)
+        reportWebFilter()
 
         tickCount++
         networkExecutor.execute {
@@ -427,6 +434,8 @@ class ParentalAccessibilityService : AccessibilityService() {
                         scheduledBlockEndsAt = if (json.isNull("scheduledBlockEndsAt")) null else json.optString("scheduledBlockEndsAt", null)
                     )
                     QuizPrefs.applyRemote(this, json.optJSONObject("quiz"))
+                    WebFilter.saveRemote(this, json.optJSONObject("contentFilter"))
+                    reportWebFilter()
                     notifyRuleChangesIfAny(wasPauseAllActive, previousDailyLimit, previousBlockedPackages, newIsPauseAllActive, newDailyLimit, blockedPackages)
                     // "Zerar tempo usado hoje" (botão do app do pai) — zera o contador
                     // LOCAL de verdade (é ele quem decide o bloqueio por tempo esgotado,
@@ -515,17 +524,7 @@ class ParentalAccessibilityService : AccessibilityService() {
      * backend quando a WebView mandava telemetria, e a WebView raramente abre no uso normal.
      */
     private fun postInstalledApps() {
-        val apps = AppRepository.loadLaunchableApps(this)
-        val appsArray = JSONArray()
-        for (app in apps) {
-            appsArray.put(
-                JSONObject()
-                    .put("package", app.packageName)
-                    .put("name", app.label)
-                    .put("category", app.category)
-            )
-        }
-        postJson("/api/device/apps-sync", JSONObject().put("installedApps", appsArray).toString())
+        if (GuardianPrefs.isPaired(this)) AppIcons.sendApps(this)
     }
 
     /**
@@ -560,6 +559,7 @@ class ParentalAccessibilityService : AccessibilityService() {
             .put("deviceModel", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
             .put("usedMinutesToday", GuardianPrefs.usedMinutesToday(this))
             .put("quizBonusMinutes", QuizPrefs.bonusToday(this))
+            .put("webFilterStatus", WebFilter.status(this))
             // Progresso da liberação "tempo de uso" em andamento — só pro app do pai mostrar
             // "usou Ymin de Xmin liberados" (ver TimeRequestsFragment); o bloqueio em si já
             // é decidido 100% local (GuardianPrefs.isParentTimeGrantActive), não depende
@@ -569,6 +569,29 @@ class ParentalAccessibilityService : AccessibilityService() {
             .put("parentTimeGrantUsageMinutesUsed", GuardianPrefs.parentTimeGrantUsageMinutesUsed(this))
             .toString()
         postJson("/api/device/telemetry-sync", body)
+    }
+
+    private var reportedWebFilter: String? = null
+
+    /** Conta pros pais, sem esperar o próximo ciclo, quando o filtro de sites liga ou para. */
+    fun reportWebFilter() {
+        // Um instante pra VPN subir ou descer antes de olhar como ela ficou.
+        tickHandler.removeCallbacks(webFilterReport)
+        tickHandler.postDelayed(webFilterReport, 1_500L)
+    }
+
+    private val privateDnsObserver = object : android.database.ContentObserver(tickHandler) {
+        override fun onChange(selfChange: Boolean) {
+            WebFilter.apply(this@ParentalAccessibilityService)
+            reportWebFilter()
+        }
+    }
+
+    private val webFilterReport = Runnable {
+        val status = WebFilter.status(this)
+        if (status == reportedWebFilter) return@Runnable
+        reportedWebFilter = status
+        networkExecutor.execute { postDeviceTelemetry() }
     }
 
     private fun currentBatteryLevel(): Int {
@@ -745,6 +768,7 @@ class ParentalAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         if (instance === this) instance = null
+        contentResolver.unregisterContentObserver(privateDnsObserver)
         findAlert.stop()
         tickRunnable?.let { tickHandler.removeCallbacks(it) }
         ruleSyncRunning = false

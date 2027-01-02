@@ -539,6 +539,7 @@ object GuardianPrefs {
     fun forgetPairing(context: Context) {
         setDeviceToken(context, null)
         QuizPrefs.clearRemote(context)
+        WebFilter.clear(context)
         saveRulesSync(
             context,
             unlockMode = "off",

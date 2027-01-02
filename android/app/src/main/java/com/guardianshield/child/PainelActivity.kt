@@ -39,7 +39,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import com.guardianshield.child.util.AppRepository
+import com.guardianshield.child.util.AppIcons
 import com.guardianshield.child.util.AppUpdater
 import com.guardianshield.child.util.AppUpdater.installPending
 import com.guardianshield.child.util.GuardianPrefs
@@ -50,8 +50,9 @@ import com.guardianshield.child.util.Ui
 import com.guardianshield.child.util.Ui.margins
 import com.guardianshield.child.util.NetworkHelper
 import com.guardianshield.child.util.PermissionWatchdog
+import com.guardianshield.child.util.WebFilter
+import com.guardianshield.child.services.ParentalAccessibilityService
 import java.util.concurrent.Executors
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -100,6 +101,7 @@ class PainelActivity : AppCompatActivity() {
     private var pareando = false
 
     private val permissaoLocalizacao = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { atualizarTudo() }
+    private val permissaoFiltro = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { filtroAutorizado() }
     private val permissaoSimples = registerForActivityResult(ActivityResultContracts.RequestPermission()) { atualizarTudo() }
 
     // Várias chaves mudam juntas a cada sincronização — agrupa num redesenho só.
@@ -377,7 +379,33 @@ class PainelActivity : AppCompatActivity() {
             "Evita o Android desligar a proteção em segundo plano.",
             ignoraOtimizacaoBateria(), false
         ) { pedirSemOtimizacaoBateria() }
+        // Só aparece se os pais ligaram o filtro. O Android obriga a autorizar aqui, no celular.
+        if (WebFilter.rules(this).active) {
+            val status = WebFilter.status(this)
+            itens += ItemChecklist(
+                "Filtro de sites",
+                if (status == "private_dns") "O “DNS particular” do Android está passando por cima do filtro. Mude para “Automático” em Rede e internet."
+                else "O Android vai pedir para autorizar uma “VPN”. Ela só confere o nome dos sites, não vê o que você faz neles.",
+                // "error" é passageiro (religando): não tem nada pra tocar.
+                status == "active" || status == "error", false
+            ) { if (status == "private_dns") abrir(Intent(Settings.ACTION_WIRELESS_SETTINGS)) else autorizarFiltro() }
+        }
         return itens
+    }
+
+    private fun autorizarFiltro() {
+        val pedido = WebFilter.permissionIntent(this)
+        if (pedido == null) filtroAutorizado() else try {
+            permissaoFiltro.launch(pedido)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Este aparelho não permite o filtro de sites.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun filtroAutorizado() {
+        WebFilter.apply(this)
+        ParentalAccessibilityService.instance?.reportWebFilter()
+        ui.postDelayed({ atualizarTudo() }, 800L)
     }
 
     private fun atualizarChecklist() {
@@ -576,13 +604,7 @@ class PainelActivity : AppCompatActivity() {
     }
 
     /** Logo depois de parear, o pai já vê a lista de apps — sem esperar o ciclo de 5min do serviço. */
-    private fun enviarAppsInstalados() {
-        val apps = JSONArray()
-        AppRepository.loadLaunchableApps(this).forEach {
-            apps.put(JSONObject().put("package", it.packageName).put("name", it.label).put("category", it.category))
-        }
-        NetworkHelper.postJson(this, "/api/device/apps-sync", JSONObject().put("installedApps", apps).toString())
-    }
+    private fun enviarAppsInstalados() = AppIcons.sendApps(this)
 
     // ============================== pedido de tempo extra ==============================
 
